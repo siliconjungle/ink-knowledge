@@ -61,9 +61,16 @@ def infer(pattern,actual,params,names,bindings):
 def generate(store,subject,core):
     from .template_matching import TemplateSites
     from .proposals import nominal_types
-    from producers.definition_context28 import bind
+    from producers.definition_context28 import bind,calls
     from .template_index import candidates
     sites=TemplateSites(subject)
+    function_names={f['name']for f in core['program']['functions']}
+    def context_bound(candidate):
+        # A higher-pattern adapter may capture a scalar-only source helper.
+        # Named sorts are not the only reason it needs portable definitions.
+        # Bind exactly the reachable checked source context, as ordinary
+        # producer proposals do; the kernel still replays the complete proof.
+        return bind(candidate,core,subject)if nominal_types(candidate)or calls(candidate,function_names)else candidate
     templates={};selected=candidates(store,subject,SEMANTICS,sites=sites);pending=list(selected)
     while pending:
         page=pending[:64];pending=pending[64:]
@@ -108,7 +115,7 @@ def generate(store,subject,core):
             if isinstance(v,list):return [references(x)for x in v]
             return v
         candidate=references(candidate);candidate['dependencies']=sorted(set(dependencies.values())|set(payload.get('fixed_dependencies',[])))
-        if nominal_types(candidate):candidate=bind(candidate,core,subject)
+        candidate=context_bound(candidate)
         obj=semantic_entry(candidate);ident=identity(obj);objects[ident]=obj
         if len(objects)>1024:raise ValueError('instantiated law template budget')
         instances_cache[cache_key]=(ident,height)
@@ -131,7 +138,7 @@ def generate(store,subject,core):
             from .higher_patterns import adapter
             candidate=adapter(base_id,base,target)
             if candidate is None:continue
-            if nominal_types(candidate):candidate=bind(candidate,core,subject)
+            candidate=context_bound(candidate)
             obj=semantic_entry(candidate);adapter_id=identity(obj);objects[adapter_id]=obj;produced.add(adapter_id)
             if len(objects)>1024:raise ValueError('instantiated law template budget')
             adapter_cache[adapter_key]=adapter_id
