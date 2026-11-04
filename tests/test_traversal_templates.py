@@ -44,7 +44,7 @@ class TraversalTemplates(unittest.TestCase):
    st=Store.publish(directory,rows)
    # Force dependencies to be cached before the deepest parent is visited.
    with patch('ink_knowledge.template_index.candidates',return_value=[identity(o)for o in rows]):
-    with self.assertRaisesRegex(ValueError,'dependency depth'):generate(st,{'functions':{'f':var(value('U32'),'actual')}},{})
+    with self.assertRaisesRegex(ValueError,'dependency depth'):generate(st,{'functions':{'f':var(value('U32'),'actual')}},{'program':{'functions':[]}})
 
  def test_descriptor_sized_reads_preserve_limits_and_reject_growth(self):
   import tracemalloc
