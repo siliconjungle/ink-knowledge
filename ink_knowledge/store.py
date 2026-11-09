@@ -63,6 +63,22 @@ def semantic_entry(law):
     return entry('rewrite', law['semantics'], payload, law['dependencies'], parameters=law['params'],
                  result=law['from']['sort'], conditions=law['conditions'])
 
+def semantic_entry_identity(law):
+    """semantic_entry(law) and its identity, encoding the entry once.
+
+    The same checks run in the same order as semantic_entry followed by
+    identity, which encoded the entry twice."""
+    payload = {k: v for k, v in law.items() if k not in ('schema', 'semantics', 'dependencies')}
+    kind, semantics, dependencies = 'rewrite', law['semantics'], law['dependencies']
+    parameters, result, conditions = law['params'], law['from']['sort'], law['conditions']
+    value = dict(schema=1, kind=kind, semantics=semantics, dependencies=sorted(set(dependencies)),
+                 interface=dict(parameters=parameters or {}, result=result, operations=operations(payload),
+                                effects=[], conditions=list(conditions)), payload=payload)
+    _entry_fields(value)
+    data = canonical(value)
+    _entry_size(value, len(data))
+    return value, hashlib.sha256(data).hexdigest()
+
 def validate_entry(v):
     _entry_fields(v)
     _entry_size(v,len(canonical(v)))

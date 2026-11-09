@@ -97,14 +97,24 @@ def author(tile_size=4096,tiles=16):
  add('ordered_affine_tiles_u32',root)
  return objects,named,named['ordered_affine_tiles_u32']
 
+# The construction depends only on its fixed default dimensions, and the
+# planner asks for it at every discovery refresh. Build it once per process;
+# rows handed out are deep copies, so callers never share its objects.
+_AUTHORED=None
+def _authored():
+ global _AUTHORED
+ if _AUTHORED is None:_AUTHORED=author()
+ return _AUTHORED
+
 def specialize(subject,core):
  """Offer the checked construction through ordinary planner discovery.
 
  Matching is only a search filter. Admission and measured selection remain
  independent, and the serial source stays available for small workloads.
  """
+ import copy
  from ink_planner.semantic_search import positions,match
- objects,names,root=author()
+ objects,names,root=_authored()
  row=objects[root]['payload']
  if not any(match(row['from'],site,row['params'],{}) for body in subject.get('functions',{}).values() for _,site in positions(body)):
   return []
@@ -114,7 +124,7 @@ def specialize(subject,core):
   obj=objects[key]
   for dependency in obj['dependencies']:visit(dependency)
   visited.add(key)
-  rows.append(('ordered_affine/'+key,dict(obj['payload'],schema=1,semantics=obj['semantics'],dependencies=obj['dependencies'])))
+  rows.append(('ordered_affine/'+key,copy.deepcopy(dict(obj['payload'],schema=1,semantics=obj['semantics'],dependencies=obj['dependencies']))))
  visit(root)
  return rows
 

@@ -2,7 +2,22 @@
 import hashlib,importlib,json,re
 from importlib.resources import files
 from pathlib import Path
-from .store import semantic_entry,identity
+import copy
+from .store import semantic_entry,identity,semantic_entry_identity,canonical
+
+# Producers regenerate the same proposals at every planner refresh. Each
+# distinct proposal's entry and identity are computed once per process; a
+# private copy is kept and callers always receive their own.
+_ENTRIES={}
+def _entry(proposal):
+    try:key=canonical(proposal)
+    except ValueError:return semantic_entry_identity(proposal)
+    hit=_ENTRIES.get(key)
+    if hit is None:
+        obj,ident=semantic_entry_identity(proposal)
+        if len(_ENTRIES)<65536:_ENTRIES[key]=(copy.deepcopy(obj),ident)
+        return obj,ident
+    return copy.deepcopy(hit[0]),hit[1]
 
 SEMANTICS='ink-semantic-producers-v1'
 MODULE=re.compile(r'producers(?:\.[a-z][a-z0-9_]*)+')
@@ -56,11 +71,11 @@ def generate(subject,core,store=None,compiler=None):
             try:
                 from producers.definition_context28 import bind,calls
                 names={f['name']for f in core['program']['functions']}
-                original=identity(semantic_entry(proposal))
-                proposal=retarget(proposal,renamed)
-                if 'definition_context' not in proposal and (calls(proposal,names) or nominal_types(proposal)):
-                    proposal=bind(proposal,core,subject)
-                obj=semantic_entry(proposal);ident=identity(obj);objects[ident]=obj
+                first,original=_entry(proposal)
+                moved=retarget(proposal,renamed)
+                if 'definition_context' not in moved and (calls(moved,names) or nominal_types(moved)):
+                    moved=bind(moved,core,subject)
+                obj,ident=(first,original) if moved is proposal else _entry(moved);objects[ident]=obj
                 if ident!=original:renamed[original]=ident
             except ValueError as error:
                 rejected.append(dict(label=str(label)[:256],reason=str(error)[:1000]))
