@@ -2,6 +2,18 @@
 
 Immutable knowledge data for [Ink](https://github.com/siliconjungle/ink-lang), with a rebuildable SQLite discovery index. Search and execution policy live in [ink-planner](https://github.com/siliconjungle/ink-planner); proof checking stays in Ink's independently buildable semantic core. Storage never grants proof authority.
 
+The ordinary numerical libraries `libm.ink`, `trig.ink`, `power.ink` and
+`remainder.ink` expose explicit floating-point operation sequences through
+`std:libm`, `std:trig`, `std:power` and `std:remainder` in the distribution.
+They provide exponent scaling, exponentials, hypotenuse, F32 trigonometry and
+power, and binary32/binary64 remainder. See
+[the numerical contract and attribution](libraries/LIBM-NOTICE.md) for the
+required IEEE behavior and upstream notices. These are authored function calls;
+their presence grants no implicit numerical rewrite, precision change or
+profitable CPU/GPU placement. Binary64 kernels require a CPU-capable target.
+Finite conformance corpora and platform comparisons do not prove universal
+correct rounding or equality with every native mathematics library.
+
 `libraries/bit_automata.ink` provides ordinary packed bit-state source algorithms:
 checked construction of 1..32-octet literal masks, non-overlapping matching and
 explicit strided/transposed packed inputs. `bit-circuit-laws.ink` supplies eight
