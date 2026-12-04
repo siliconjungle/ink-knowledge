@@ -29,14 +29,16 @@ def unchanged_query(model,action):
             and args[1]=={'Bool':False} and args[2]==var('version')
             and args[3]==cons(model['state'],0,[var(n) for n in action['case']['bindings']])
             and args[4]==cons(model['events'],0,[]))
-def generate(model,directory,replacement=None,cache_query=None,retain_queries=True,preserve_cache=False,compact_queries=False,delta_query=False,aggregate_query=False,dynamic_delta=False,columnar=False,packed_booleans=False,column_points=False,column_mutations=False,ordered_queries=(), indexed=False, fused_queries=(), dense_slots=0, membership_query=False,access=None,source_domain=False,cache_arguments=None):
+def generate(model,directory,replacement=None,cache_query=None,retain_queries=True,preserve_cache=False,compact_queries=False,delta_query=False,aggregate_query=False,dynamic_delta=False,columnar=False,packed_booleans=False,column_points=False,column_mutations=False,ordered_queries=(), indexed=False, fused_queries=(), dense_slots=0, membership_query=False,access=None,source_domain=False,cache_arguments=None,composed_query=False):
     if source_domain and not model.get('source_domain'):raise ValueError('source domain requires checked source invariants')
     semantics='ink-source-representation-v2'if source_domain else REP
     if fused_queries:
         if replacement:raise ValueError('supply fused queries or a selected action proposal, not both')
         from producers.aggregate_fusion import replacement as fuse
         replacement=fuse(model,fused_queries)
-    if (delta_query or aggregate_query or dynamic_delta or membership_query) and (not cache_query or not preserve_cache):raise ValueError("delta tactics require --cache-query and --preserve-cache")
+    if (delta_query or aggregate_query or dynamic_delta or membership_query or composed_query) and (not cache_query or not preserve_cache):raise ValueError("delta tactics require --cache-query and --preserve-cache")
+    if composed_query and (replacement or compact_queries or cache_arguments is not None or access is not None or delta_query or aggregate_query or dynamic_delta or membership_query):
+        raise ValueError('composed graphs require their own preserved immutable cache boundary')
     if preserve_cache and not cache_query:raise ValueError("--preserve-cache requires --cache-query")
     if access is not None:
         if not cache_query or not preserve_cache:raise ValueError('access-guided maintenance requires a preserved cache')
@@ -117,11 +119,17 @@ def generate(model,directory,replacement=None,cache_query=None,retain_queries=Tr
             cache,hot_guard,hot_equalities=specialize_cache(cache,cache_arguments,directory)
 
         if cache and (len(cache['params'])!=2 or cache['case']['normal'].get('Construct',{}).get('constructor')!=0 or cache['case']['normal']['Construct']['arguments'][1]!={'Bool':False}):raise ValueError('producer supports a parameterless query with a direct reply')
-        cache_sort=model['objects'][cache['result']['Data']]['payload']['declaration']['Datatype']['constructors'][0]['fields'][0] if cache else None
+        graph=None
+        if cache and composed_query:
+            from producers.maintained_graphs import setup as composed_setup
+            graph=composed_setup(model,cache,add,objects)
+            if cache_query not in graph['readers']:raise ValueError('composed source query is not a complete graph consumer')
+            implicit_carriers.add(graph['sort']['Data'])
+        cache_sort=graph['sort'] if graph else model['objects'][cache['result']['Data']]['payload']['declaration']['Datatype']['constructors'][0]['fields'][0] if cache else None
         physical_fields=layout['fields'] if layout else fields
         Pid=add({'Datatype':dict(constructors=[dict(name='Reversed' if reverse else 'Direct',fields=[physical_fields[i] for i in order]+([cache_sort] if cache else ['Bool'] if reverse else []))])})
         P={'Data':Pid};names=['root_'+str(i) for i in range(len(fields))]
-        cache_body=substitute_names(cache['case']['normal']['Construct']['arguments'][0],dict(zip(cache['case']['bindings'],names))) if cache else None
+        cache_body=substitute_names(graph['body'] if graph else cache['case']['normal']['Construct']['arguments'][0],dict(zip(cache['case']['bindings'],names))) if cache else None
         physical=lambda xs:cons(Pid,0,[call(layout['encode'][i],[xs[i]]) if layout else xs[i] for i in order]+([cache_body] if cache else [{'Bool':True}] if reverse else []))
         encode=fun([['logical',L]],P,match(var('logical'),[(names,physical([var(n) for n in names]))]))
         pnames=[names[i] for i in order]+(['cached_reply'] if cache else ['valid'] if reverse else [])
@@ -142,7 +150,7 @@ def generate(model,directory,replacement=None,cache_query=None,retain_queries=Tr
         # decode, then the generic round-trip theorem.
         eq={'Hypothesis':0}
         snapshot=trans(convert(call(decode,[var('physical')]),call(decode,[relation(var('physical'),var('logical'))[0]])),subst(eq,call(decode,[var('replacement')])),convert(call(decode,[relation(var('physical'),var('logical'))[1]]),lhs),{'Use':dict(theorem=roundtrip,arguments=[var('logical')],premises=[])})
-        delta=None
+        delta=graph['delta'] if graph else None
         if cache and (delta_query or aggregate_query or dynamic_delta or membership_query or access is not None):
             if access is not None:
                 from producers.access_cache import setup
@@ -160,7 +168,7 @@ def generate(model,directory,replacement=None,cache_query=None,retain_queries=Tr
             post=lambda o:match(o,[(['post_reply','post_committed','post_version','post_rows','post_events'],var('post_rows')),(['post_host','post_version','post_rows'],var('post_rows'))])
             result=a['result']
             predicted=delta['action'](sa) if delta else None
-            cached_read=bool(cache and name==cache_query)
+            cached_read=bool(cache and (name==cache_query or graph and name in graph['readers']))
             query=unchanged_query(model,a)
             column_point=None
             if column_points and query:
@@ -199,8 +207,9 @@ def generate(model,directory,replacement=None,cache_query=None,retain_queries=Tr
                 nextf=fun([['observation',result]],P,match(var('observation'),[(['direct_state','direct_reply'],var('direct_state'))]))
                 carrier_needed=False
             elif cached_read:
-                obsid=a['result']['Data'];normal=cache['case']['normal']['Construct']['arguments']
-                reply=cons(obsid,0,[var('cached_reply'),{'Bool':False},var('version'),cons(model['state'],0,[var(n) for n in names]),normal[4]])
+                obsid=a['result']['Data'];normal=(a if graph else cache)['case']['normal']['Construct']['arguments']
+                cached_result=graph['readers'][name] if graph else var('cached_reply')
+                reply=cons(obsid,0,[cached_result,{'Bool':False},var('version'),cons(model['state'],0,[var(n) for n in names]),normal[4]])
                 if hot_guard is not None:
                     from producers.point_delta import choice
                     cold=call(sa['function'],[cons(model['state'],0,[var(n)for n in names])]+args)
@@ -281,11 +290,12 @@ def generate(model,directory,replacement=None,cache_query=None,retain_queries=Tr
                 direct_law=add({'Theorem':dict(params=[['logical',L]]+rest,conditions=[],**{'from':all_left,'to':all_right},proof={'Induction':dict(variable='logical',**{'from':all_left,'to':all_right},cases=[dict(bindings=names,proof=factor_cases(proof_body,[[n,t]for n,t in zip(names,fields)]+rest))])})},[i for i,obj in model['objects'].items()if 'Datatype'in obj['payload'].get('declaration',{})])
                 direct_eq=trans(convert(executed,call(execute,[relation(var('physical'),var('logical'))[0]]+args)),subst(eq,call(execute,[var('replacement')]+args)),convert(call(execute,[relation(var('physical'),var('logical'))[1]]+args),all_left),{'Use':dict(theorem=direct_law,arguments=[var('logical')]+args,premises=[])})
                 observation=trans(subst(direct_eq,call(observe,[var('replacement')])),convert(call(observe,[all_right]),same))
-            elif cache and name==cache_query:
+            elif cached_read:
                 bound=cons(model['state'],0,[var(n) for n in names]);start=call(observe,[call(execute,[call(encode,[var('logical')])]+args)])
                 left_bound=call(observe,[call(execute,[call(encode,[bound])]+args)])
                 right_bound=call(sa['function'],[bound]+args)
                 branch_proof=convert(left_bound,right_bound)
+                if graph:branch_proof=graph['read_equality'](left_bound,right_bound,names)
                 if hot_guard is not None:
                     from producers.point_delta import sub,replace
                     current=right_bound;steps=[]
@@ -357,7 +367,7 @@ def generate(model,directory,replacement=None,cache_query=None,retain_queries=Tr
                         if delta.get('contextual_equality'):equality_args.append(facts)
                         cache_eq=delta['equality'](*equality_args)
                         cached=delta['recipe'](roots if delta.get('roots') else roots[delta['index']],cache_body,names)
-                        rhs_cache=sub(cache['case']['normal']['Construct']['arguments'][0],dict(zip(cache['case']['bindings'],roots)))
+                        rhs_cache=sub(graph['body'] if graph else cache['case']['normal']['Construct']['arguments'][0],dict(zip(cache['case']['bindings'],roots)))
                         aphys=cons(Pid,0,[roots[i] for i in order]+[cached]);zphys=cons(Pid,0,[roots[i] for i in order]+[rhs_cache])
                         bodyproof={'Construct':dict(datatype=Pid,constructor=0,arguments=[{'Refl':roots[i]} for i in order]+[{'Sym':cache_eq}])}
                         from producers.point_delta import equality as branch_equality,normal as branch_normal
@@ -385,7 +395,7 @@ def generate(model,directory,replacement=None,cache_query=None,retain_queries=Tr
                 preservation=trans(convert(before,call(nextf,[executed])),lifted(eq),{'Use':dict(theorem=update_law,arguments=[var('logical')]+args,premises=[])})
                 if replacement:preservation=trans(preservation,subst({'Sym':{'Use':dict(theorem=law,arguments=[var('logical')]+args,premises=[])}},context))
                 preservation=trans(preservation,convert(call(encode,[post(original)]),after))
-            elif retain or (cache and name==cache_query):
+            elif retain or cached_read:
                 bound=cons(model['state'],0,[var(n) for n in names])
                 retained=call(nextf,[executed]);pbound=cons(Pid,0,[var(n) for n in pnames])
                 retention=add({'Theorem':dict(params=[['physical',P]]+rest,conditions=[],**{'from':retained,'to':var('physical')},proof={'Induction':dict(variable='physical',**{'from':retained,'to':var('physical')},cases=[dict(bindings=pnames,proof=convert(call(nextf,[call(execute,[pbound]+args)]),pbound))])})})
@@ -407,7 +417,9 @@ def generate(model,directory,replacement=None,cache_query=None,retain_queries=Tr
     store=Store.publish(directory,list(objects.values()),{'representations/direct':ids[0],'representations/reversed':ids[1],'migrations/direct-to-reversed':mid})
     for rid in ids:
         requests.append(dict(schema=1,semantics=semantics,input_core_sha256=model['source'],knowledge=store.bundle([rid]),representation=rid))
-    return dict(requests=requests,migration=dict(root=mid,knowledge=store.bundle([mid,*objects])))
+    output=dict(requests=requests,migration=dict(root=mid,knowledge=store.bundle([mid,*objects])))
+    if composed_query:output['composed_graph']=graph['disclosure']
+    return output
 def substitute_names(x,mapping):
     if isinstance(x,dict):
         if set(x)=={'Var'}:return var(mapping.get(x['Var'],x['Var']))
@@ -423,6 +435,7 @@ def main():
     p.add_argument('--packed-booleans',action='store_true',help='pack record Bool fields into a proved u64 bit column; implies --columnar')
     p.add_argument('--column-points',action='store_true',help='prove direct point reads over columns; implies --columnar')
     p.add_argument('--membership-query',action='store_true',help='prove key-only cache retention across payload replacements; refresh membership changes')
+    p.add_argument('--composed-query',action='store_true',help='propose a shared eager word-fold graph across source roots and query consumers')
     p.add_argument('--dense-slots',type=int,default=0,help='prove prepared slots for keys 0..N-1, exact point fallback elsewhere')
     p.add_argument('--fuse-query',action='append',default=[],help='prove whole-query aggregate pipeline fusion')
     p.add_argument('--column-index',action='store_true',help='propose a universally checked two-bucket column point index')
@@ -431,5 +444,5 @@ def main():
     a=p.parse_args();a.output.parent.mkdir(parents=True,exist_ok=True)
     replacement=read(a.replacement) if a.replacement else None
     if replacement:replacement['selected_model']=read(a.selected_model)
-    result=generate(read(a.model),a.output.parent/'database',replacement,a.cache_query,not a.rebuild_queries,a.preserve_cache,a.compact_queries,a.delta_query,a.aggregate_query,a.dynamic_delta,a.columnar,a.packed_booleans,a.column_points,a.column_mutations,a.ordered_query,a.column_index,a.fuse_query,a.dense_slots,a.membership_query,source_domain=a.source_domain,cache_arguments=a.cache_arguments);a.output.write_text(json.dumps(result,indent=2)+'\n')
+    result=generate(read(a.model),a.output.parent/'database',replacement,a.cache_query,not a.rebuild_queries,a.preserve_cache,a.compact_queries,a.delta_query,a.aggregate_query,a.dynamic_delta,a.columnar,a.packed_booleans,a.column_points,a.column_mutations,a.ordered_query,a.column_index,a.fuse_query,a.dense_slots,a.membership_query,source_domain=a.source_domain,cache_arguments=a.cache_arguments,composed_query=a.composed_query);a.output.write_text((json.dumps(result,separators=(',',':')) if a.composed_query else json.dumps(result,indent=2))+'\n')
 if __name__=='__main__':main()
