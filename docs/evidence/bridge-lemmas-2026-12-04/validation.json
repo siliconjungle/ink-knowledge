@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "focused_tests": {
+    "passed": 33,
+    "command": "INK_COMPILER=PINNED_COMPILER PYTHONPATH=planner-main:knowledge python3.12 -m unittest tests.test_bridge_lemmas tests.test_contract_session tests.test_carrier_fusion_shapes tests.test_contract_generality tests.test_proposal_isolation tests.test_proposal_view_membership tests.test_proof_composition -v"
+  },
+  "independent_archive_replay": {
+    "status": "checked",
+    "helper_views": 5,
+    "source_contracts": 15,
+    "rehashed_false_views_rejected": 5,
+    "fresh_directory": true
+  },
+  "broad_suite": "Not green in minimal checkout; see full-suite-unavailable.json and its compressed log",
+  "merge_gate": "Passed for opt-in proof coverage and cross-module reuse. No general speedup claim."
+}

@@ -555,7 +555,18 @@ def _state_proof(objects,a,z,params,hyp=(),depth=0,serial=None,aliases=None,scal
         return trans(pa,{('Induction' if induct else 'Cases'):dict(variable=variable,**{'from':na,'to':nz},cases=cases)},{'Sym':pz})
     raise ValueError('unclosed contract state goal '+str((na,nz))[:600])
 
-def author(compiler,source,directory,bodies=None,source_evidence=None):
+def load_bridge_view(path):
+    """Bound untrusted transport before constructing any consumer proof."""
+    from ink_knowledge.store import MAX_ENTRY_BYTES
+    with Path(path).open('rb') as stream:raw=stream.read(MAX_ENTRY_BYTES+1)
+    if len(raw)>MAX_ENTRY_BYTES:raise ValueError('bridge view byte budget')
+    view=json.loads(raw)
+    if not isinstance(view,dict) or not isinstance(view.get('roots'),list) or not isinstance(view.get('objects'),dict):
+        raise ValueError('bridge view requires roots and objects')
+    if len(view['roots'])>256 or len(view['objects'])>16384:raise ValueError('bridge view entry budget')
+    return view
+
+def author(compiler,source,directory,bodies=None,source_evidence=None,bridge_lemmas=False,knowledge=None,bridge_view=None):
     compiler=str(Path(compiler).resolve());source=str(Path(source).resolve())
     directory=Path(directory).resolve();directory.mkdir(parents=True,exist_ok=True)
     options=["--core"] if Path(source).suffix==".json" else []
@@ -563,8 +574,9 @@ def author(compiler,source,directory,bodies=None,source_evidence=None):
     if bodies:options += ['--refinement-bodies',str(Path(bodies).resolve())]
     export=directory/'obligations.json'
     supplied=json.loads(Path(source_evidence).read_text()) if source_evidence else None
+    bridge_support=load_bridge_view(bridge_view) if bridge_view else None
     with ProofSession(compiler,source,options,export=export) as session:
-        return author_obligations(compiler,source,directory,bodies,options,session.goals,session,supplied)
+        return author_obligations(compiler,source,directory,bodies,options,session.goals,session,supplied,bridge_lemmas=bridge_lemmas,knowledge=knowledge,bridge_support=bridge_support)
 
 class ProofSession:
     """Reuse source derivation, never a previous proof verdict."""
@@ -609,9 +621,9 @@ class ProofSession:
             self.process.stdout.close();self.process.stderr.close()
 
 
-def author_obligations(compiler,source,directory,bodies,options,goals,session,supplied=None):
+def author_obligations(compiler,source,directory,bodies,options,goals,session,supplied=None,bridge_lemmas=False,knowledge=None,bridge_support=None):
     pure_objects={};state_objects=dict((goals['state'] or {}).get('objects',{}));pure_roots=[];state_roots=[]
-    proofs={};state_proofs={};names={};installed=Store(Path(__file__).resolve().parents[1])
+    proofs={};state_proofs={};names={};installed=Store(knowledge or Path(__file__).resolve().parents[1])
     def check(g,proof,bundle=None):
         path=directory/'trial.json';path.write_text(json.dumps(dict(proof=proof,knowledge=bundle)))
         answer=session.check(g['name'],proof,bundle)
@@ -654,6 +666,30 @@ def author_obligations(compiler,source,directory,bodies,options,goals,session,su
             for candidate,bundle in rewrite_proposals(g,installed):
                 if check(g,candidate,bundle):
                     proof=candidate;dependencies=bundle['roots'];pure_objects.update(bundle['objects']);break
+        if proof is None and bridge_support:
+            from producers.bridge_lemmas import retry_proof
+            helpers={i:bridge_support['objects'][i] for i in bridge_support['roots']
+                     if bridge_support['objects'][i]['kind']=='rewrite'}
+            candidate=retry_proof(g,helpers)
+            if check(g,candidate,bridge_support):
+                proof=candidate;dependencies=bridge_support['roots'];pure_objects.update(bridge_support['objects'])
+        if proof is None and bridge_lemmas:
+            from producers.bridge_lemmas import checked_discovery,retry_proof
+            # A separate ordinary module admits only portable primitive lemmas.
+            # Source-dependent helpers fail here; no contract is stripped or
+            # assumed. The original source session replays the entire closure.
+            primitive_source=directory/'bridge-primitives.ink'
+            primitive_core=directory/'bridge-primitives.core.json'
+            primitive_source.write_text('module ink_bridge_primitives; fn anchor(value:u32)->u32{return value;}\n')
+            subprocess.run([compiler,'emit-core',str(primitive_source),'-o',str(primitive_core)],check=True,capture_output=True,text=True)
+            discovered,receipt=checked_discovery(compiler,primitive_core,
+                dict(g,definition_context=goals['definition_context']),installed,
+                directory/'bridges'/str(len(proofs)),widths=('U32','U64'))
+            if receipt['roots']:
+                bundle=discovered.bundle(receipt['roots'])
+                candidate=retry_proof(g,{i:bundle['objects'][i] for i in receipt['roots']})
+                if check(g,candidate,bundle):
+                    proof=candidate;dependencies=bundle['roots'];pure_objects.update(bundle['objects'])
         if proof is None:raise ValueError('no checked proof for '+g['name'])
         law=dict(schema=1,semantics=proof_semantics(proof),params=g['params'],conditions=g['conditions'],**g['goal'],proof=proof,dependencies=dependencies,definition_context=context_for(goals['definition_context'],g))
         obj=semantic_entry(law);i=identity(obj);pure_objects[i]=obj;pure_roots.append(i);names['contract.'+g['name']]=i
@@ -776,7 +812,13 @@ def author_obligations(compiler,source,directory,bodies,options,goals,session,su
     return evidence,store
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('source');p.add_argument('output');p.add_argument('--compiler',required=True);p.add_argument('--bodies');p.add_argument('--source-evidence');a=p.parse_args()
-    author(a.compiler,a.source,a.output,a.bodies,a.source_evidence)
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('source');p.add_argument('output');p.add_argument('--compiler',required=True)
+    p.add_argument('--bodies');p.add_argument('--source-evidence')
+    p.add_argument('--bridge-lemmas',action='store_true',help='try bounded checked primitive bridge discovery after ordinary tactics stall')
+    p.add_argument('--bridge-view',help='freshly check and reuse a discovered bridge view after ordinary tactics stall')
+    p.add_argument('--knowledge',help='use an explicit knowledge store for reproducible proof search')
+    a=p.parse_args()
+    author(a.compiler,a.source,a.output,a.bodies,a.source_evidence,a.bridge_lemmas,a.knowledge,a.bridge_view)
     print('Checked contract evidence and canonical entries:',a.output)
 if __name__=='__main__':main()

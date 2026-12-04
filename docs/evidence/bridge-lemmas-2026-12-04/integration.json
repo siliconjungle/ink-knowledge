@@ -1,0 +1,414 @@
+{
+  "schema": 1,
+  "compiler_sha256": "310f96208c587b6ac90d940746ad4e144d9c44fd2e4434df4962ae3cb944e083",
+  "catalogue_snapshot": "e4a6076791831c6335ba0dd73a49956abf2c29120dcc3462131969ae2d434eee",
+  "catalogue_entries": 46,
+  "installed_snapshot": "14edbdd3dea8f2bea214b8badba800a004dfbeffc7c4feb02be8b9a1ad45e739",
+  "families": {
+    "concat": {
+      "baseline": {
+        "status": "stalled",
+        "elapsed_seconds": 0.05155479100358207
+      },
+      "discovered": {
+        "status": "checked",
+        "elapsed_seconds": 1.4127979579934618,
+        "roots": [
+          "25199c4b2b864b29e9c15c1eeb0fd14531b457b42035604a4b6ab1e258456554",
+          "4d6998035a6cd275528a0ea7ec0b33d9c178b387a40f778c181d47f00c77f893"
+        ],
+        "checker_attempts": 32
+      },
+      "consumers": {
+        "u32": {
+          "baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.02188866600045003
+          },
+          "reuse": {
+            "status": "checked",
+            "source_sha256": "ca5fb5c24e4d5b49b7b85aee954f7a9953b05f3c07c66372922788bfdbb42cd9",
+            "reused_roots": [
+              "25199c4b2b864b29e9c15c1eeb0fd14531b457b42035604a4b6ab1e258456554"
+            ],
+            "fresh_source": true,
+            "fresh_final_process": true,
+            "authoring_view_import": true,
+            "discovery_enabled": false,
+            "checked_obligations": 2,
+            "elapsed_seconds": 0.08132724999450147
+          },
+          "full_catalogue_baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.11816229100804776
+          }
+        },
+        "u64": {
+          "baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.017375540992361493
+          },
+          "reuse": {
+            "status": "checked",
+            "source_sha256": "11ea179d315973c09ab3e508f9918fc78bb26815aab843243a336d7f4944a3bb",
+            "reused_roots": [
+              "4d6998035a6cd275528a0ea7ec0b33d9c178b387a40f778c181d47f00c77f893"
+            ],
+            "fresh_source": true,
+            "fresh_final_process": true,
+            "authoring_view_import": true,
+            "discovery_enabled": false,
+            "checked_obligations": 2,
+            "elapsed_seconds": 0.07457420800346881
+          },
+          "full_catalogue_baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.12741070800984744
+          }
+        }
+      },
+      "full_catalogue_baseline": {
+        "status": "stalled",
+        "elapsed_seconds": 2.321786915999837
+      },
+      "false_contract": {
+        "status": "rejected",
+        "fresh_source": true,
+        "error": "transitivity right: semantic normal forms differ"
+      },
+      "rehashed_false_lemma": {
+        "status": "rejected",
+        "fresh_source": true,
+        "error": "induction base: semantic normal forms differ"
+      }
+    },
+    "map": {
+      "baseline": {
+        "status": "stalled",
+        "elapsed_seconds": 0.03985712499707006
+      },
+      "discovered": {
+        "status": "checked",
+        "elapsed_seconds": 0.3374326249904698,
+        "roots": [
+          "1f2e7458328866b57a0f4bf7c3fb16ca799bd2ef6b7ca14e78932e09f08c6cb9",
+          "34c35c2eba43995407b29af70c3aa5d068f5e5af5a6b03ac5abb4ab1feeba1d6"
+        ],
+        "checker_attempts": 6
+      },
+      "consumers": {
+        "u32": {
+          "baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.03344524999556597
+          },
+          "reuse": {
+            "status": "checked",
+            "source_sha256": "62b005b469188070081709f727b000dc3cd336c4554ca317c0c66a3e6d78acf9",
+            "reused_roots": [
+              "34c35c2eba43995407b29af70c3aa5d068f5e5af5a6b03ac5abb4ab1feeba1d6"
+            ],
+            "fresh_source": true,
+            "fresh_final_process": true,
+            "authoring_view_import": true,
+            "discovery_enabled": false,
+            "checked_obligations": 2,
+            "elapsed_seconds": 0.0779892499995185
+          },
+          "full_catalogue_baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 1.1812034999893513
+          }
+        },
+        "u64": {
+          "baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.030122249998385087
+          },
+          "reuse": {
+            "status": "checked",
+            "source_sha256": "380910f9b766f59e17b5623b94e7a58076efb538328d4845405c12b04716b579",
+            "reused_roots": [
+              "1f2e7458328866b57a0f4bf7c3fb16ca799bd2ef6b7ca14e78932e09f08c6cb9"
+            ],
+            "fresh_source": true,
+            "fresh_final_process": true,
+            "authoring_view_import": true,
+            "discovery_enabled": false,
+            "checked_obligations": 2,
+            "elapsed_seconds": 0.081372000000556
+          },
+          "full_catalogue_baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.9916728329990292
+          }
+        }
+      },
+      "full_catalogue_baseline": {
+        "status": "checked",
+        "elapsed_seconds": 5.859807333996287
+      },
+      "false_contract": {
+        "status": "rejected",
+        "fresh_source": true,
+        "error": "transitivity right: semantic normal forms differ"
+      },
+      "rehashed_false_lemma": {
+        "status": "rejected",
+        "fresh_source": true,
+        "error": "induction base: semantic normal forms differ"
+      }
+    },
+    "filter": {
+      "baseline": {
+        "status": "stalled",
+        "elapsed_seconds": 0.034483707990148105
+      },
+      "discovered": {
+        "status": "checked",
+        "elapsed_seconds": 0.48420570899907034,
+        "roots": [
+          "19f90cd1ca3db3d0d1412cb710d0349973aaf9fed70902505ddde3cf222c56a2",
+          "8bade7f7f034ea6a51a7c9ee2c59fd752310280046bdedc77364ee044be27493"
+        ],
+        "checker_attempts": 10
+      },
+      "consumers": {
+        "u32": {
+          "baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.02235487500729505
+          },
+          "reuse": {
+            "status": "checked",
+            "source_sha256": "90b651efbb43bbd9449e1d89c019dc9c6b14af144dd5c65e40428e55fa1a78af",
+            "reused_roots": [
+              "19f90cd1ca3db3d0d1412cb710d0349973aaf9fed70902505ddde3cf222c56a2"
+            ],
+            "fresh_source": true,
+            "fresh_final_process": true,
+            "authoring_view_import": true,
+            "discovery_enabled": false,
+            "checked_obligations": 2,
+            "elapsed_seconds": 0.09315133299969602
+          },
+          "full_catalogue_baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.8010465840052348
+          }
+        },
+        "u64": {
+          "baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.02520429200376384
+          },
+          "reuse": {
+            "status": "checked",
+            "source_sha256": "b2947d4e118ed5d449084b269a8d2359cac19fbc09e1bc20b1e74af11e3aa278",
+            "reused_roots": [
+              "8bade7f7f034ea6a51a7c9ee2c59fd752310280046bdedc77364ee044be27493"
+            ],
+            "fresh_source": true,
+            "fresh_final_process": true,
+            "authoring_view_import": true,
+            "discovery_enabled": false,
+            "checked_obligations": 2,
+            "elapsed_seconds": 0.08506650000344962
+          },
+          "full_catalogue_baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.9126644589996431
+          }
+        }
+      },
+      "full_catalogue_baseline": {
+        "status": "checked",
+        "elapsed_seconds": 4.944432542004506
+      },
+      "false_contract": {
+        "status": "rejected",
+        "fresh_source": true,
+        "error": "transitivity right: semantic normal forms differ"
+      },
+      "rehashed_false_lemma": {
+        "status": "rejected",
+        "fresh_source": true,
+        "error": "induction base: semantic normal forms differ"
+      }
+    },
+    "count": {
+      "baseline": {
+        "status": "stalled",
+        "elapsed_seconds": 0.022332207998260856
+      },
+      "discovered": {
+        "status": "checked",
+        "elapsed_seconds": 0.21905666700331494,
+        "roots": [
+          "32e38dbde25141c58edc9f9df1d700a8d7b42917c27472871fa9f092bb3e2efc",
+          "c0ad840bec7c2e03ccffc2e9fd13f31476d712d424cae1523c1d77931802d641"
+        ],
+        "checker_attempts": 6
+      },
+      "consumers": {
+        "u32": {
+          "baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.016937791006057523
+          },
+          "reuse": {
+            "status": "checked",
+            "source_sha256": "bdcc1839cf36567ee03d80c48a21679a12cb38c1f1f02259d4b15ece5fb01474",
+            "reused_roots": [
+              "32e38dbde25141c58edc9f9df1d700a8d7b42917c27472871fa9f092bb3e2efc"
+            ],
+            "fresh_source": true,
+            "fresh_final_process": true,
+            "authoring_view_import": true,
+            "discovery_enabled": false,
+            "checked_obligations": 2,
+            "elapsed_seconds": 0.06130033399676904
+          },
+          "full_catalogue_baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.30173887498676777
+          }
+        },
+        "u64": {
+          "baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.016190708003705367
+          },
+          "reuse": {
+            "status": "checked",
+            "source_sha256": "42a8b4415a76e535df5a9e97d0afa74826729b96a86625c98e91086ef20fc6db",
+            "reused_roots": [
+              "c0ad840bec7c2e03ccffc2e9fd13f31476d712d424cae1523c1d77931802d641"
+            ],
+            "fresh_source": true,
+            "fresh_final_process": true,
+            "authoring_view_import": true,
+            "discovery_enabled": false,
+            "checked_obligations": 2,
+            "elapsed_seconds": 0.091625875007594
+          },
+          "full_catalogue_baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.3845233750034822
+          }
+        }
+      },
+      "full_catalogue_baseline": {
+        "status": "stalled",
+        "elapsed_seconds": 1.8621322080143727
+      },
+      "false_contract": {
+        "status": "rejected",
+        "fresh_source": true,
+        "error": "transitivity right: semantic normal forms differ"
+      },
+      "word_count_requires_separate_lemma": {
+        "status": "rejected",
+        "fresh_source": true,
+        "error": "semantic normal forms differ"
+      },
+      "rehashed_false_lemma": {
+        "status": "rejected",
+        "fresh_source": true,
+        "error": "induction base: semantic normal forms differ"
+      }
+    },
+    "sum": {
+      "baseline": {
+        "status": "stalled",
+        "elapsed_seconds": 0.12345624998852145
+      },
+      "discovered": {
+        "status": "checked",
+        "elapsed_seconds": 0.4314532090065768,
+        "roots": [
+          "3b5bb17ec3f98b9631f5078fc73fd58217b79039a64fbcc1d1b4f29b76e3b7f9",
+          "9d029b6716037cb4f96fe1de0e862ed4e4abd1846dd79aefc1d3ab9bc65c2f2c"
+        ],
+        "checker_attempts": 6
+      },
+      "consumers": {
+        "u32": {
+          "baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.038403625003411435
+          },
+          "reuse": {
+            "status": "checked",
+            "source_sha256": "99d7a232c5c59cb668de6f767199f093b0ff37aa829f9eb8d613f9f1b80eccf0",
+            "reused_roots": [
+              "3b5bb17ec3f98b9631f5078fc73fd58217b79039a64fbcc1d1b4f29b76e3b7f9"
+            ],
+            "fresh_source": true,
+            "fresh_final_process": true,
+            "authoring_view_import": true,
+            "discovery_enabled": false,
+            "checked_obligations": 2,
+            "elapsed_seconds": 0.06441095800255425
+          },
+          "full_catalogue_baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 1.8756872090016259
+          }
+        },
+        "u64": {
+          "baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.03585087500687223
+          },
+          "reuse": {
+            "status": "checked",
+            "source_sha256": "d575825b12e8525d33edce1cd57a317a9827aaf85c9a81ad42ec86b4255597d7",
+            "reused_roots": [
+              "9d029b6716037cb4f96fe1de0e862ed4e4abd1846dd79aefc1d3ab9bc65c2f2c"
+            ],
+            "fresh_source": true,
+            "fresh_final_process": true,
+            "authoring_view_import": true,
+            "discovery_enabled": false,
+            "checked_obligations": 2,
+            "elapsed_seconds": 0.06267770899285097
+          },
+          "full_catalogue_baseline": {
+            "status": "stalled",
+            "elapsed_seconds": 0.566341707992251
+          }
+        }
+      },
+      "full_catalogue_baseline": {
+        "status": "stalled",
+        "elapsed_seconds": 3.468682417005766
+      },
+      "false_contract": {
+        "status": "rejected",
+        "fresh_source": true,
+        "error": "transitivity right: semantic normal forms differ"
+      },
+      "rehashed_false_lemma": {
+        "status": "rejected",
+        "fresh_source": true,
+        "error": "induction base: semantic normal forms differ"
+      }
+    }
+  },
+  "scope": "Designed contract proof-coverage controls; not held-out projects or a planning speedup",
+  "summary": {
+    "discovery_contracts": 5,
+    "fresh_consumer_contracts": 10,
+    "selected_catalogue_baseline_checked": 0,
+    "with_bridges_checked": 15,
+    "false_contracts_rejected": 5,
+    "forged_lemmas_rejected": 5,
+    "full_catalogue_baseline_checked": 2
+  },
+  "empty_store_control": {
+    "status": "checked",
+    "proof_count": 2,
+    "scope": "Primitive helpers need neither a preexisting theorem nor optional owned-fold supports"
+  }
+}

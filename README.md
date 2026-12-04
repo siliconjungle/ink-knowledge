@@ -1139,9 +1139,12 @@ Literal Boolean choices use the same immediate mechanism, including large
 selected continuations. Closed scalar conclusions compose explicit evaluated
 equations rather than requiring broad conversion to compute an entire predicate.
 
-## Bridge-lemma research prototype
+## Checked bridge-lemma discovery
 
-[Checked intermediate-lemma discovery](docs/bridge-lemmas.md) composes existing
-pure laws and independently checks reuse across modules and widths. This opt-in
-research branch has functional reuse evidence but no demonstrated held-out
-planning benefit and remains off main.
+[Checked intermediate-lemma discovery](docs/bridge-lemmas.md) extracts smaller
+equations from stalled contracts, proposes induction or composed rewrite proofs,
+and independently checks reuse across modules and widths. Enable the bounded
+contract-authoring fallback with `--bridge-lemmas`, and reuse its checked output
+with `--bridge-view`. In the designed coverage
+corpus, checked contracts increase from 2/15 to 15/15, including ten fresh
+consumer contracts. This establishes proof reuse, not a planning-time speedup.

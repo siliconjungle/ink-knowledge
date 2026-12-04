@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "distribution": "c9050917880d60020cc10b3afd71b217b05e7471",
+  "pins": {
+    "abi": "7bb09a183799a1ac05e318079b7c6863947bef45",
+    "knowledge": "899abff6fb6287fe4199df06d95a7baa7ff263b8",
+    "lowerings/gpu": "42119792b69de853d367ec9e65c777f0ffe47d0a",
+    "lowerings/js": "660be2b93f88b12b2d62b11e4b8ed3e62c904093",
+    "lowerings/rust": "9ae1d88e3ffdd23e1abf2288391650df011843e3",
+    "lowerings/wasm": "7d73c91cc65d76da5a2357977773b93fc915893c",
+    "native-support": "1f44aee121d91edc9135211e693b48c9e6c40d1c",
+    "planner": "c3e7ae6aadf8ab226481452c1e2065fa0c95b07b",
+    "runtime": "24bb0687228585eb1105c36a57acdd9b2c5b8832"
+  },
+  "compiler_sha256": "310f96208c587b6ac90d940746ad4e144d9c44fd2e4434df4962ae3cb944e083",
+  "compiler_build": "cargo build --locked --bin ink; CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0",
+  "source_scope": "Exact compiled sources and include files exported from the pinned Git objects; no modified user checkout files used",
+  "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)",
+  "python": "3.12.3",
+  "platform": "macOS-26.5.2-arm64-arm-64bit",
+  "producer_sources": {
+    "producers/bridge_lemmas.py": "d4b0ad1eacd2bb0c2533780bcea9558f8adc731158e9603362ae2de09a82bab2",
+    "producers/contract_proofs.py": "c223e70ddfb95cd0a959582c758f4f9b5d65c408bd4a7f6dc2c8f316c44b3e45",
+    "producers/owned_fold_contracts.py": "1dc1507332dbeeceaa194b8d7d5802f0e61b2430f257c4d511fed6adb6082440",
+    "tests/bridge_lemma_integration.py": "5015095682e205de6b23e36f8b62c535d975895d5198f229f431bc9cbfc801dd"
+  },
+  "notes": [
+    "Root main advanced from fa8a03c to c905091 during work; only browser counters and the runtime generated module lock changed. Rebuilt and reran final evidence at c905091.",
+    "Experimental planner ranker is not used. PYTHONPATH includes a source export of planner main c3e7ae6aadf8ab226481452c1e2065fa0c95b07b.",
+    "Controlled proof coverage, not held-out speed evidence. Earlier negative planning result is not superseded."
+  ]
+}

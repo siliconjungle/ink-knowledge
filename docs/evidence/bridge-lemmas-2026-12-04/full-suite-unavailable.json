@@ -1,0 +1,84 @@
+{
+  "command": "PYTHONPATH=build/main-planner:. python3.12 -m unittest discover -s tests -q",
+  "tests": 765,
+  "failures": 10,
+  "errors": 301,
+  "skipped": 148,
+  "elapsed_seconds": 389.903,
+  "status": "not-green",
+  "scope": "Broad suite depends on parent distribution compilers, external toolchain binaries, historical reports/fixtures and npm Acorn absent from this minimal checkout. Not presented as a passing suite.",
+  "frequent_errors": [
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/ink-bridge-lemmas/target/debug/ink'",
+      118
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: PosixPath('/Users/james/.codex/worktrees/ink-bridge-lemmas/target/debug/ink')",
+      94
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/toolchain/ink-sequence-proofs'",
+      30
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/ink-bridge-lemmas/knowledge/target/debug/ink'",
+      10
+    ],
+    [
+      "AssertionError: False is not true : npm ci --prefix knowledge/tools/js-instrumentation",
+      10
+    ],
+    [
+      "KeyError: 'INK_COMPILER'",
+      9
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/ink-bridge-lemmas/reports/web-stack-proofs-32-2026-10-11/main-integration/ink-main-publish'",
+      6
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/toolchain/ink-demand-proofs'",
+      3
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/toolchain/ink-web-engine-28'",
+      3
+    ],
+    [
+      "ImportError: attempted relative import with no known parent package",
+      2
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/ink-bridge-lemmas/knowledge/research/web-stack-proofs-23/skip/mapped-deployment/accepted.json'",
+      2
+    ],
+    [
+      "ModuleNotFoundError: No module named 'knowledge'",
+      2
+    ],
+    [
+      "ImportError: Failed to import test module: test_compact_selection28",
+      1
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/ink-bridge-lemmas/bench/compact_selection28.py'",
+      1
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/ink-bridge-lemmas/tools/epoch_mark_laws.py'",
+      1
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/ink-bridge-lemmas/knowledge/research/general-indexed/request.json'",
+      1
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/ink-bridge-lemmas/bench/contextual-indexed-lookup/source.ink'",
+      1
+    ],
+    [
+      "FileNotFoundError: [Errno 2] No such file or directory: '/Users/james/.codex/worktrees/ink-bridge-lemmas/knowledge/research/indexed-aggregate/request.json'",
+      1
+    ]
+  ]
+}

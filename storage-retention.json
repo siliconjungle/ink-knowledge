@@ -187,7 +187,11 @@
     },
     {
       "path": "docs/bridge-lemmas.md",
-      "reason": "Producer contract, bounds and negative performance conclusion"
+      "reason": "Checked producer workflow, bounds, proof coverage evidence and retained limitations"
+    },
+    {
+      "path": "docs/evidence/bridge-lemmas-2026-12-04",
+      "reason": "Reproducible real-checker coverage, negative controls, provenance and test limitations"
     }
   ],
   "safe_to_remove": [
@@ -222,6 +226,50 @@
     {
       "path": "build/inner-search-evidence",
       "reason": "Completed owned exploratory proof/search outputs; source fixtures and final receipts retained with the companion planner"
+    },
+    {
+      "path": "build/bridge-coverage",
+      "reason": "Owned bridge-lemma validation outputs; selected evidence and reproduction sources retained in docs/evidence and tests"
+    },
+    {
+      "path": "build/bridge-final",
+      "reason": "Owned bridge-lemma validation outputs; selected evidence and reproduction sources retained in docs/evidence and tests"
+    },
+    {
+      "path": "build/bridge-count-sum",
+      "reason": "Owned bridge-lemma validation outputs; selected evidence and reproduction sources retained in docs/evidence and tests"
+    },
+    {
+      "path": "build/bridge-complete",
+      "reason": "Owned bridge-lemma validation outputs; selected evidence and reproduction sources retained in docs/evidence and tests"
+    },
+    {
+      "path": "build/main-planner",
+      "reason": "Owned bridge-lemma validation outputs; selected evidence and reproduction sources retained in docs/evidence and tests"
+    },
+    {
+      "path": "build/compiler-main",
+      "reason": "Owned bridge-lemma validation outputs; selected evidence and reproduction sources retained in docs/evidence and tests"
+    },
+    {
+      "path": "build/compiler-target",
+      "reason": "Owned bridge-lemma validation outputs; selected evidence and reproduction sources retained in docs/evidence and tests"
+    },
+    {
+      "path": "build/bridge-pinned-main",
+      "reason": "Owned bridge validation output or cold discovery accelerator; immutable selected evidence and reproduction inputs retained"
+    },
+    {
+      "path": "build/bridge-current-main",
+      "reason": "Owned bridge validation output or cold discovery accelerator; immutable selected evidence and reproduction inputs retained"
+    },
+    {
+      "path": "build/replay-audit",
+      "reason": "Owned bridge validation output or cold discovery accelerator; immutable selected evidence and reproduction inputs retained"
+    },
+    {
+      "path": "index.sqlite",
+      "reason": "Owned bridge validation output or cold discovery accelerator; immutable selected evidence and reproduction inputs retained"
     }
   ]
 }

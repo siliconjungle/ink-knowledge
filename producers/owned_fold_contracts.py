@@ -93,5 +93,6 @@ def propose(goal,context,view,names):
 def proposals(goal,store,context):
  import json
  names=store.names
+ if any('storage-observations/'+name not in names for name in ('foldl_observe_append','buffer_push_append')):return
  selected={name:names['storage-observations/'+name]for name in ('foldl_observe_append','buffer_push_append')}
  yield from propose(goal,context,store.bundle(list(selected.values())),selected)

@@ -1,4 +1,4 @@
-"""Discover portable pure-equation bridges by composing ordinary database laws.
+"""Discover portable equation bridges with existing induction and rewrite rules.
 
 All output is untrusted until knowledge-check replays its complete closure.
 The bounded producer searches intermediate expressions; it adds no proof rule,
@@ -50,6 +50,9 @@ def canonical_goal(goal):
 
 def width_variants(goal, widths=()):
     """Width changes create new conjectures; each needs its own proof replay."""
+    widths = tuple(widths)
+    if any(width not in ('U32', 'U64') for width in widths):
+        raise ValueError('bridge width must be U32 or U64')
     yield canonical_goal(goal)
     def carriers(value):
         if isinstance(value, dict):
@@ -99,6 +102,24 @@ def intermediate_goals(goal):
             return node['Bound'] < depth
         return all(closed(child, depth + int(isinstance(node, dict) and 'Lambda' in node))
                    for child in children(term))
+    # An asserted conjunction exposes conjectures, never hypotheses. Each
+    # extracted equation must obtain its own ordinary proof before reuse.
+    def asserted(term):
+        node = term['node']
+        if not isinstance(node, dict) or 'Op' not in node:
+            return
+        operation, args = node['Op']
+        if operation == 'binary:&&' and len(args) == 2:
+            for arg in args:
+                yield from asserted(arg)
+        elif operation == 'binary:==' and len(args) == 2:
+            if args[0]['sort'] == args[1]['sort'] and all(closed(t) for t in args):
+                yield dict(goal, goal=dict(zip(('from', 'to'), args)))
+    if goal['goal']['to'] == dict(sort={'Value': 'Bool'}, node={'Bool': True}):
+        from itertools import islice
+        extracted = list(islice(asserted(goal['goal']['from']), 32))
+        yield from extracted
+        pending.extend(g['goal'] for g in extracted)
     while pending and len(smaller) < 32:
         equation = pending.pop(0)
         left, right = equation['from'], equation['to']
@@ -108,6 +129,8 @@ def intermediate_goals(goal):
         if left['sort'] != right['sort'] or a['Op'][0] != b['Op'][0] or len(a['Op'][1]) != len(b['Op'][1]):
             continue
         for x, y in zip(a['Op'][1], b['Op'][1]):
+            if len(smaller) >= 32:
+                break
             if x == y or x['sort'] != y['sort']:
                 continue
             if not closed(x) or not closed(y):
@@ -140,18 +163,23 @@ def propose(goal, catalogue, *, depth=3, nodes=128, seconds=1.0):
         raise ValueError('bridge law budget')
     # Typed head retrieval is a prefilter, never an applicability verdict.
     index = {}
-    from ink_planner.inner_advice import InnerAdvice
+    def head(term, params=()):
+        node = term['node']
+        shape = '*' if isinstance(node, dict) and node.get('Free') in params else (
+            'Op:' + node['Op'][0] if isinstance(node, dict) and 'Op' in node else
+            next(iter(node)) if isinstance(node, dict) else node)
+        return key(term['sort']), shape
     for ident, law in laws.items():
         if law.get('types') or law.get('assumptions'):
             continue
-        index.setdefault(InnerAdvice.head(law['from'], law['params']), []).append((ident, law))
+        index.setdefault(head(law['from'], law['params']), []).append((ident, law))
     while frontier and expanded < nodes and time.monotonic() < deadline:
         body, previous, dependencies, length = frontier.pop(0)
         if length >= depth:
             continue
         for path, target in positions(body):
-            head = InnerAdvice.head(target)
-            rows = index.get(head, []) + index.get((head[0], '*'), [])
+            target_head = head(target)
+            rows = index.get(target_head, []) + index.get((target_head[0], '*'), [])
             for ident, law in rows:
                 if expanded >= nodes or time.monotonic() >= deadline:
                     return
@@ -189,17 +217,101 @@ def propose(goal, catalogue, *, depth=3, nodes=128, seconds=1.0):
                 frontier.append((updated, proof, roots, length + 1))
 
 
-def discover(goal, catalogue, context=None, **budgets):
+def discover(goal, catalogue, context=None, *, induction=False, **budgets):
     """Propose canonical database objects with exact source-definition context."""
     from producers.contract_proofs import context_for, proof_semantics
     goal = canonical_goal(goal)
-    for proof, dependencies in propose(goal, catalogue, **budgets):
+    candidates = ((p, ()) for p in induction_proposals(goal)) if induction else iter(())
+    from itertools import chain
+    for proof, dependencies in chain(candidates, propose(goal, catalogue, **budgets)):
         law = dict(schema=1, semantics=proof_semantics(proof), params=goal['params'],
                    conditions=goal['conditions'], **goal['goal'], proof=proof,
                    dependencies=list(dependencies))
         if context is not None:
-            law['definition_context'] = context_for(context, goal)
+            statement = {n: goal[n] for n in ('params', 'conditions', 'goal')}
+            law['definition_context'] = context_for(context, statement)
         yield semantic_entry(law)
+
+
+def induction_proposals(goal):
+    """Existing tactics plus a bounded Boolean split inside a list step.
+
+    Predicates come from actual closed callbacks in the obligation. The fresh
+    head exists only in the induction step; it is never exported as a premise.
+    """
+    from producers.contract_proofs import pure_proposals
+    yield from pure_proposals(goal)
+    predicates = []
+    for term in (goal['goal']['from'], goal['goal']['to']):
+        for _, target in positions(term):
+            sort = target['sort']
+            if isinstance(sort, dict) and 'Arrow' in sort and sort['Arrow'][1] == {'Value': 'Bool'}:
+                if target not in predicates:
+                    predicates.append(target)
+                if len(predicates) >= 8:
+                    break
+    for proof in pure_proposals(goal):
+        if not isinstance(proof, dict) or 'Induction' not in proof:
+            continue
+        induction = proof['Induction']
+        sort = goal['params'][induction['variable']]
+        item = {'Value': sort['Value']['List']}
+        for predicate in predicates[:8]:
+            if predicate['sort']['Arrow'][0] != item:
+                continue
+            condition = dict(sort={'Value': 'Bool'}, node={'Op': ['apply', [
+                predicate, dict(sort=item, node={'Free': induction['names'][0]})]]})
+            yield {'Induction': dict(induction, step={'Cases': dict(condition=condition,
+                on_false='Normalize', on_true='Normalize')})}
+
+
+def retry_proof(goal, objects, steps=32, _right=False):
+    """Bounded rewriting by checked helpers, including equal-size identities.
+
+    This only constructs a proposal. The caller replays the whole theorem
+    against the frozen original obligation and complete dependency closure.
+    """
+    body = goal['goal']['from']
+    previous = None
+    seen = {key(body)}
+    for _ in range(steps):
+        found = None
+        for path, target in positions(body):
+            for ident, obj in objects.items():
+                law = obj['payload']
+                args = {}
+                if not match(law['from'], target, law['params'], args) or set(args) != set(law['params']):
+                    continue
+                updated = replace(body, path, substitute(law['to'], args))
+                if key(updated) in seen:
+                    continue
+                premises = []
+                for condition in law['conditions']:
+                    concrete = {n: substitute(condition[n], args) for n in ('from', 'to')}
+                    premises.append({'Hypothesis': goal['conditions'].index(concrete)}
+                                    if concrete in goal['conditions'] else 'Normalize')
+                step = lift_use(body, path, {'Use': dict(law=ident, arguments=args, premises=premises)})
+                found = updated, step
+                break
+            if found:
+                break
+        if not found:
+            break
+        updated, step = found
+        previous = step if previous is None else {'Trans': dict(middle=body, left=previous, right=step)}
+        body = updated
+        seen.add(key(body))
+    if _right:
+        return body, previous or 'Normalize'
+    # Reassociate both sides to a common expression. Rewriting only the left
+    # can overshoot an equal-size target such as two grouped concatenations.
+    right_body, right_proof = retry_proof(dict(goal, goal={
+        'from': goal['goal']['to'], 'to': goal['goal']['to']}), objects, steps, _right=True)
+    if previous is None and right_proof == 'Normalize':
+        return 'Normalize'
+    finish = 'Normalize' if right_proof == 'Normalize' else {
+        'Trans': dict(middle=right_body, left='Normalize', right={'Sym': right_proof})}
+    return {'Trans': dict(middle=body, left=previous or 'Normalize', right=finish)}
 
 
 def acquire(store, goals, limit=1024):
@@ -237,6 +349,8 @@ def checked_discovery(compiler, core, goal, store, directory, *, widths=(), atte
     """Publish only candidates independently replayed by the actual checker."""
     if not 1 <= attempts <= 256:
         raise ValueError('bridge checker-attempt budget')
+    if len(key(goal).encode()) > 128_000:
+        raise ValueError('bridge obligation byte budget')
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     variants = list(width_variants(goal, widths))
@@ -245,31 +359,41 @@ def checked_discovery(compiler, core, goal, store, directory, *, widths=(), atte
             for i, o in source_objects.items() if o['kind'] == 'rewrite'}
     accepted = {}
     outcomes = []
+    statements = set()
     from ink_knowledge.proposal_views import ProposalViews
     for variant in variants:
-        found = False
         for intermediate in intermediate_goals(variant):
-            for obj in discover(intermediate, dict(objects=laws), goal.get('definition_context'), **budgets):
+            canonical = canonical_goal(intermediate)
+            statement = key([canonical['params'], canonical['conditions'], canonical['goal']])
+            if statement in statements:
+                continue
+            if accepted and intermediate['goal'] == variant['goal']:
+                continue
+            for obj in discover(intermediate, dict(objects=laws), goal.get('definition_context'), induction=True, **budgets):
                 if len(outcomes) >= attempts:
                     break
                 ident = identity(obj)
                 if ident in accepted:
-                    found = True
                     break
                 # ProposalViews copies only the requested closure, not the store.
                 view = ProposalViews(store, {ident: obj}, directory / 'candidate-view')
                 path = directory / 'candidate.json'
                 path.write_text(json.dumps(view.bundle([ident]), separators=(',', ':')) + '\n')
-                result = subprocess.run([str(compiler), 'knowledge-check', str(core), str(path)],
-                    capture_output=True, text=True, timeout=30)
+                try:
+                    result = subprocess.run([str(compiler), 'knowledge-check', str(core), str(path)],
+                        capture_output=True, text=True, timeout=30)
+                except subprocess.TimeoutExpired:
+                    outcomes.append(dict(candidate=ident, status='timed-out',
+                        intermediate=intermediate['goal'] != variant['goal'], error='checker timeout'))
+                    continue
                 outcomes.append(dict(candidate=ident, status='checked' if result.returncode == 0 else 'rejected',
                                      intermediate=intermediate['goal'] != variant['goal'],
                                      error=result.stderr[-1000:] if result.returncode else None))
                 if result.returncode == 0:
                     accepted[ident] = obj
-                    found = True
+                    statements.add(statement)
                     break
-            if found or len(outcomes) >= attempts:
+            if len(outcomes) >= attempts:
                 break
     chosen = {}
     pending = [dep for obj in accepted.values() for dep in obj['dependencies']]
@@ -284,25 +408,28 @@ def checked_discovery(compiler, core, goal, store, directory, *, widths=(), atte
     # intermediate lemmas. This is a new ordinary theorem, not a cached verdict.
     retry = 'not-attempted'
     if accepted:
-        from ink_planner.semantic_search import condition_proof, selection_roots
+        from ink_planner.semantic_search import selection_roots
         from producers.contract_proofs import context_for, proof_semantics
         original = canonical_goal(goal)
-        catalogue = {i: dict(obj['payload'], dependencies=obj['dependencies']) for i, obj in accepted.items()}
-        proof = condition_proof(original['goal'], dict(objects=catalogue))
+        proof = retry_proof(original, accepted)
         declaration = dict(schema=1, semantics=proof_semantics(proof), params=original['params'],
             conditions=original['conditions'], **original['goal'], proof=proof, dependencies=selection_roots([proof]))
         if goal.get('definition_context') is not None:
-            declaration['definition_context'] = context_for(goal['definition_context'], original)
+            declaration['definition_context'] = context_for(goal['definition_context'],
+                {n: original[n] for n in ('params', 'conditions', 'goal')})
         obj = semantic_entry(declaration)
         ident = identity(obj)
         retry_view = ProposalViews(published, {ident: obj}, directory / 'retry-view')
         path = directory / 'retry.json'
         path.write_text(json.dumps(retry_view.bundle([ident]), separators=(',', ':')) + '\n')
-        result = subprocess.run([str(compiler), 'knowledge-check', str(core), str(path)], capture_output=True, text=True, timeout=30)
-        retry = 'checked' if result.returncode == 0 else 'rejected'
+        try:
+            result = subprocess.run([str(compiler), 'knowledge-check', str(core), str(path)], capture_output=True, text=True, timeout=30)
+            retry = 'checked' if result.returncode == 0 else 'rejected'
+        except subprocess.TimeoutExpired:
+            retry = 'timed-out'
     receipt = dict(schema=1, source=str(core), roots=sorted(accepted), attempts=outcomes,
                    original_obligation_retry=retry,
-                   scope='Checked pure-equation composition; fresh replay required in every consuming module')
+                   scope='Checked equation discovery by induction and composition; fresh replay required in every consuming module')
     (directory / 'discovery.json').write_text(json.dumps(receipt, indent=2) + '\n')
     return published, receipt
 
