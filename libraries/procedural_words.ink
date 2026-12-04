@@ -1,0 +1,53 @@
+module ink.knowledge.procedural_words;
+import "codecs.ink" as codec;
+
+// Exact word-stream recipes. This format is separate from application ABIs.
+// Tags: raw, affine, linear recurrence, xor/shift recurrence, periodic words.
+// A planner must compare complete artifacts before adopting a recipe.
+fn xor_step(value:u32,left:u32,right:u32,last:u32)->u32 {
+ let a=value ^ wrapping_shl(value,left);
+ let b=a ^ wrapping_shr(a,right);
+ return b ^ wrapping_shl(b,last);
+}
+
+fn decode(words:List<u32>,maximum:u32)->Result<List<u32>,codec.DecodeError> {
+ let size=length(words);
+ if size<2 {return Err(codec.DecodeError.Invalid);}
+ let tag=words.at_or(0,99);let count=words.at_or(1,0);
+ if count>maximum {return Err(codec.DecodeError.Limit);}
+ if tag==0 {
+  if count!=size-2 {return Err(codec.DecodeError.Invalid);}
+  return Ok(words.drop(2));
+ }
+ if tag==1 {
+  if size!=4 {return Err(codec.DecodeError.Invalid);}
+  var output:Buffer<u32>=buffer_fill(count,0);
+  var value:u32=words.at_or(2,0);let step=words.at_or(3,0);
+  for index in 0..count {output=output.set(index,value);value=value+step;}
+  return Ok(output.freeze());
+ }
+ if tag==2 {
+  if size!=5 {return Err(codec.DecodeError.Invalid);}
+  var output:Buffer<u32>=buffer_fill(count,0);
+  var value:u32=words.at_or(2,0);let scale=words.at_or(3,0);let offset=words.at_or(4,0);
+  for index in 0..count {output=output.set(index,value);value=value*scale+offset;}
+  return Ok(output.freeze());
+ }
+ if tag==3 {
+  if size!=6 {return Err(codec.DecodeError.Invalid);}
+  let left=words.at_or(3,0);let right=words.at_or(4,0);let last=words.at_or(5,0);
+  if left==0 || right==0 || last==0 || left>31 || right>31 || last>31 {return Err(codec.DecodeError.Invalid);}
+  var output:Buffer<u32>=buffer_fill(count,0);var value:u32=words.at_or(2,0);
+  for index in 0..count {output=output.set(index,value);value=xor_step(value,left,right,last);}
+  return Ok(output.freeze());
+ }
+ if tag==4 {
+  if size<4 {return Err(codec.DecodeError.Invalid);}
+  let period=words.at_or(2,0);
+  if period==0 || period!=size-3 {return Err(codec.DecodeError.Invalid);}
+  var output:Buffer<u32>=buffer_fill(count,0);
+  for index in 0..count {output=output.set(index,words.at_or(3+rem_or(index,period,0),0));}
+  return Ok(output.freeze());
+ }
+ return Err(codec.DecodeError.Invalid);
+}
