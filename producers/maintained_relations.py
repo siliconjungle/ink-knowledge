@@ -40,7 +40,7 @@ def generate(source,spec,compiler,directory,core=False):
         fields=constructors[0]['fields']
         if not 1<=len(fields)<=16 or any(t not in ['U64','Bool']for t in fields):raise ValueError('candidate scalar carriers')
         policy=spec['projections'][side];a,g=policy['active'],policy['group']
-        if type(a)is not int or type(g)is not intor fields[a]!='Bool'or fields[g]!='U64':raise ValueError('candidate active/group field')
+        if type(a)is not int or type(g)is not int or not(0<=a<len(fields)and 0<=g<len(fields))or fields[a]!='Bool'or fields[g]!='U64':raise ValueError('candidate active/group field')
         # Identity policy acts on a freshly captured private scalar record.
         names=['field_'+str(i)for i in range(len(fields))]
         project=function([['key','U64'],['row',raw]],raw,var('row'))
