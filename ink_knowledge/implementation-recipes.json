@@ -2089,6 +2089,31 @@
         "model"
       ],
       "stage": "representation"
+    },
+    {
+      "function": "propose",
+      "id": "private-row-index",
+      "inputs": [
+        "core",
+        "relations",
+        "representation",
+        "physical",
+        "maintained",
+        "protocol"
+      ],
+      "module": "producers.maintained_relations",
+      "obligations": [
+        "exact-source-fold-factorisation",
+        "all-six-two-root-update-equations",
+        "literal-private-scalar-projections",
+        "measured-compatible-complete-lifecycle-before-selection"
+      ],
+      "parameters": {},
+      "priority": 100,
+      "requires": [
+        "core"
+      ],
+      "stage": "maintained"
     }
   ],
   "schema": 1,

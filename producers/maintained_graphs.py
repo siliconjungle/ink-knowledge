@@ -40,12 +40,21 @@ def setup(model,cache,add,objects):
             return {'Binary':dict(op=x['op'],left=compose(x['left'],discover),right=compose(x['right'],discover))}
         # A selected arm, short circuit or multi-root opaque helper is not an
         # eager graph edge. Retain ordinary execution rather than hoisting it.
-        if 'Call'not in expression or len(dependencies)!=1:
+        if 'Call'not in expression or len(dependencies)not in (1,2):
             raise ValueError('composed graph needs an eager word fold leaf')
         declaration=objects.get(expression['Call']['function'],{}).get('payload',{}).get('declaration',{}).get('Function',{})
         if declaration.get('result')!='U64':raise ValueError('composed graph word leaf carrier')
         if free_variables(expression)!=dependencies:raise ValueError('composed fold captures a dynamic parameter')
         key=canonical(expression)
+        if key not in keys and len(dependencies)==2:
+            if not discover:raise ValueError('query needs an unavailable graph node')
+            if len(terms)>=MAX_LEAVES:raise ValueError('composed graph leaf budget')
+            from producers.join_delta import setup as join_setup
+            selected=tuple(i for i,name in enumerate(roots)if name in dependencies)
+            leaf=copy.deepcopy(cache);leaf['case']['bindings']=[roots[i]for i in selected]
+            leaf['case']['normal']['Construct']['arguments'][0]=expression
+            component=join_setup({**model,'tables':[model['tables'][i]for i in selected]},leaf,add,objects)
+            keys[key]=len(terms);terms.append(expression);components.append(component);indices.append(selected);fields.append(prefix+str(len(fields)))
         if key not in keys:
             index=roots.index(next(iter(dependencies)))
             table=model['tables'][index];datatype=table['datatype'];row=var('aggregate_value')
@@ -76,7 +85,7 @@ def setup(model,cache,add,objects):
                 leaf=copy.deepcopy(cache);leaf['case']['bindings']=[roots[index]]
                 leaf['case']['normal']['Construct']['arguments'][0]=expression
                 component=scalar_setup({**model,'tables':[table]},leaf,add,objects,specialized=True)
-                keys[key]=len(terms);signatures[signature]=len(terms);terms.append(expression);components.append(component);indices.append(index);fields.append(prefix+str(len(fields)))
+                keys[key]=len(terms);signatures[signature]=len(terms);terms.append(expression);components.append(component);indices.append((index,));fields.append(prefix+str(len(fields)))
         return var(fields[keys[key]])
     read_body=compose(source,True)
     if not terms:raise ValueError('composed graph has no maintained work')
@@ -94,8 +103,9 @@ def setup(model,cache,add,objects):
     def project(value,index):return match(value,[(fields,var(fields[index]))])
     def recipe(changed,old,bindings):
         if len(changed)!=len(roots)or len(bindings)!=len(roots):raise ValueError('composed graph transition roots')
-        return cons(datatype,0,[component['recipe'](changed[index],project(old,i),[bindings[index]])
-            for i,(component,index)in enumerate(zip(components,indices))])
+        return cons(datatype,0,[component['recipe']([changed[j]for j in selected],project(old,i),[bindings[j]for j in selected])
+            if component.get('join')else component['recipe'](changed[selected[0]],project(old,i),[bindings[selected[0]]])
+            for i,(component,selected)in enumerate(zip(components,indices))])
     def action(source_action):
         def predict(term):
             if 'If'in term:
@@ -107,7 +117,8 @@ def setup(model,cache,add,objects):
         except (ValueError,KeyError):return None
     def equality(changed,bindings):
         return {'Construct':dict(datatype=datatype,constructor=0,arguments=[
-            component['equality'](changed[index],[bindings[index]])for component,index in zip(components,indices)])}
+            component['equality']([changed[j]for j in selected],[bindings[j]for j in selected])if component.get('join')
+            else component['equality'](changed[selected[0]],[bindings[selected[0]]])for component,selected in zip(components,indices)])}
     def read_equality(left,right,bindings):
         from producers.state_laws import derive
         replacements=dict(zip(roots,map(var,bindings)))
@@ -116,5 +127,5 @@ def setup(model,cache,add,objects):
     return dict(sort={'Data':datatype},body=body,readers=readers,
         read_equality=read_equality,
         delta=dict(action=action,roots=True,recipe=recipe,equality=equality),
-        disclosure=dict(nodes=len(terms),roots=len(set(indices)),consumers=sorted(readers),alias_proofs=len(alias_rules),
-            scope='Proposed eager word-fold graph; universal component/whole-action/codec proofs still require replay. Dynamic group discovery and general relational joins remain unsupported.'))
+        disclosure=dict(nodes=len(terms),roots=len({index for selected in indices for index in selected}),consumers=sorted(readers),alias_proofs=len(alias_rules),
+            scope='Proposed eager word-fold/two-root point-delta graph; universal component/whole-action/codec proofs still require replay. Per-key relational indexes and ordered/materialized join outputs remain unsupported.'))
