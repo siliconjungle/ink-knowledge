@@ -17,23 +17,23 @@
       "stage": "representation"
     },
     {
-      "id": "guarded-parameter-cache",
       "function": "parameter_cache",
-      "module": "producers.planning_recipes",
-      "parameters": {},
-      "stage": "representation",
+      "id": "guarded-parameter-cache",
       "inputs": [
         "core",
         "model"
       ],
+      "module": "producers.planning_recipes",
+      "obligations": [
+        "universal-source-action-and-observation-preservation",
+        "explicit-guarded-argument-equality"
+      ],
+      "parameters": {},
       "requires": [
         "core",
         "model"
       ],
-      "obligations": [
-        "universal-source-action-and-observation-preservation",
-        "explicit-guarded-argument-equality"
-      ]
+      "stage": "representation"
     },
     {
       "function": "source_algorithms",
@@ -80,12 +80,12 @@
         "source-equality-and-complete-observations"
       ],
       "parameters": {
-        "modular": true,
         "guard_cutoffs": [
           8,
           128,
           2048
-        ]
+        ],
+        "modular": true
       },
       "requires": [
         "core"
@@ -1600,11 +1600,11 @@
           }
         ]
       },
+      "priority": -10,
       "requires": [
         "core"
       ],
-      "stage": "maintained",
-      "priority": -10
+      "stage": "maintained"
     },
     {
       "function": "candidates",
@@ -1742,13 +1742,8 @@
       "stage": "physical"
     },
     {
-      "id": "whole-state-protocols",
-      "module": "producers.state_protocols",
       "function": "candidates",
-      "stage": "protocol",
-      "requires": [
-        "core"
-      ],
+      "id": "whole-state-protocols",
       "inputs": [
         "core",
         "protocol_capabilities",
@@ -1757,6 +1752,14 @@
         "physical",
         "representation",
         "emit_target"
+      ],
+      "module": "producers.state_protocols",
+      "obligations": [
+        "source-derived-bounded-preflight",
+        "checked-maintained-scalar-read",
+        "source-column-codec-roundtrip",
+        "exact-integer-guard-certificate",
+        "atomic-publication-and-host-rollback"
       ],
       "parameters": {
         "capacities": [
@@ -1768,13 +1771,10 @@
           true
         ]
       },
-      "obligations": [
-        "source-derived-bounded-preflight",
-        "checked-maintained-scalar-read",
-        "source-column-codec-roundtrip",
-        "exact-integer-guard-certificate",
-        "atomic-publication-and-host-rollback"
-      ]
+      "requires": [
+        "core"
+      ],
+      "stage": "protocol"
     },
     {
       "function": "propose",
@@ -1797,49 +1797,57 @@
       "stage": "extension"
     },
     {
-      "id": "frame-projection",
-      "module": "producers.frame_projection",
       "function": "propose",
-      "stage": "extension",
-      "requires": [
-        "core"
-      ],
+      "id": "frame-projection",
       "inputs": [
         "core",
         "source",
         "knowledge_snapshot"
       ],
+      "module": "producers.frame_projection",
+      "obligations": [
+        "conservative-typed-extension-and-exact-source-equality"
+      ],
       "parameters": {
         "limit": 16
       },
-      "obligations": [
-        "conservative-typed-extension-and-exact-source-equality"
-      ]
+      "requires": [
+        "core"
+      ],
+      "stage": "extension"
     },
     {
-      "id": "small-carrier-inline",
-      "module": "producers.small_inline",
       "function": "propose",
-      "stage": "rewrite",
+      "id": "small-carrier-inline",
+      "inputs": [
+        "core",
+        "source",
+        "knowledge_snapshot",
+        "frequencies"
+      ],
+      "module": "producers.small_inline",
+      "obligations": [
+        "exact-checked-source-definition-equality"
+      ],
       "parameters": {
         "limit": 8,
-        "max_body": 64,
         "max_applications": 32,
+        "max_body": 64,
         "physical_strategies": [
           {
-            "tables": "ordered",
+            "borrow": false,
             "buffers": "direct",
-            "borrow": false
+            "tables": "ordered"
           },
           {
-            "tables": "ordered",
+            "borrow": true,
             "buffers": "scoped",
-            "borrow": true
+            "tables": "ordered"
           },
           {
-            "tables": "ordered",
+            "borrow": true,
             "buffers": "direct",
-            "borrow": true
+            "tables": "ordered"
           }
         ],
         "scoped_strategies": [
@@ -1849,43 +1857,42 @@
       "requires": [
         "core"
       ],
-      "inputs": [
-        "core",
-        "source",
-        "knowledge_snapshot",
-        "frequencies"
-      ],
-      "obligations": [
-        "exact-checked-source-definition-equality"
-      ]
+      "stage": "rewrite"
     },
     {
-      "id": "bit-guards",
-      "module": "producers.bit_guards",
       "function": "propose",
-      "stage": "rewrite",
-      "requires": [
-        "core"
-      ],
+      "id": "bit-guards",
       "inputs": [
         "core",
         "source",
         "knowledge_snapshot"
       ],
+      "module": "producers.bit_guards",
+      "obligations": [
+        "exact-typed-source-scalar-circuit",
+        "independent-hinted-rup-replay"
+      ],
       "parameters": {
         "limit": 16,
         "seconds": 2
       },
-      "obligations": [
-        "exact-typed-source-scalar-circuit",
-        "independent-hinted-rup-replay"
-      ]
+      "requires": [
+        "core"
+      ],
+      "stage": "rewrite"
     },
     {
-      "id": "loop-state-embedding",
-      "module": "producers.loop_state_embedding",
       "function": "candidates",
-      "stage": "rewrite",
+      "id": "loop-state-embedding",
+      "inputs": [
+        "core",
+        "source",
+        "knowledge_snapshot"
+      ],
+      "module": "producers.loop_state_embedding",
+      "obligations": [
+        "complete-source-loop-embedding-equality"
+      ],
       "parameters": {
         "limit": 4,
         "max_applications": 64
@@ -1893,45 +1900,34 @@
       "requires": [
         "core"
       ],
-      "inputs": [
-        "core",
-        "source",
-        "knowledge_snapshot"
-      ],
-      "obligations": [
-        "complete-source-loop-embedding-equality"
-      ]
+      "stage": "rewrite"
     },
     {
-      "id": "scoped-readonly-borrows",
-      "stage": "physical",
-      "module": "producers.readonly_borrows",
       "function": "scoped_candidates",
+      "id": "scoped-readonly-borrows",
       "inputs": [
         "core"
       ],
-      "requires": [
-        "core"
-      ],
+      "module": "producers.readonly_borrows",
       "obligations": [
         "source-bound-physical-admission"
       ],
-      "parameters": {}
+      "parameters": {},
+      "requires": [
+        "core"
+      ],
+      "stage": "physical"
     },
     {
-      "id": "proved-scalar-observation-hoists",
-      "stage": "rewrite",
-      "module": "producers.scalar_observation_hoists",
       "function": "propose",
+      "id": "proved-scalar-observation-hoists",
       "inputs": [
         "core",
         "source",
         "knowledge_snapshot",
         "frequencies"
       ],
-      "requires": [
-        "core"
-      ],
+      "module": "producers.scalar_observation_hoists",
       "obligations": [
         "source-equality",
         "fresh-source-bound-physical-admission"
@@ -1941,43 +1937,48 @@
         "scoped_strategies": [
           "all-observations"
         ]
-      }
-    },
-    {
-      "id": "indexed-ordered-dedup",
-      "module": "producers.indexed_dedup_discovery",
-      "function": "propose",
-      "stage": "extension",
+      },
       "requires": [
         "core"
       ],
+      "stage": "rewrite"
+    },
+    {
+      "function": "propose",
+      "id": "indexed-ordered-dedup",
       "inputs": [
         "core",
         "source",
         "knowledge_snapshot"
       ],
-      "parameters": {
-        "limit": 4
-      },
+      "module": "producers.indexed_dedup_discovery",
       "obligations": [
         "conservative-typed-extension",
         "universal-fold-observation-and-step-equality",
         "exact-ordered-membership-and-output",
         "measured-whole-call-profitability"
-      ]
-    },
-    {
-      "id": "guarded-whole-call-8",
-      "module": "producers.guarded_choices",
-      "function": "propose",
-      "stage": "extension",
+      ],
+      "parameters": {
+        "limit": 4
+      },
       "requires": [
         "core"
       ],
+      "stage": "extension"
+    },
+    {
+      "function": "propose",
+      "id": "guarded-whole-call-8",
       "inputs": [
         "core",
         "source",
         "knowledge_snapshot"
+      ],
+      "module": "producers.guarded_choices",
+      "obligations": [
+        "conservative-typed-extension",
+        "universal-branch-equality",
+        "measured-whole-call-profitability"
       ],
       "parameters": {
         "base_recipes": [
@@ -1986,24 +1987,24 @@
         "cutoff": 8,
         "limit": 2
       },
-      "obligations": [
-        "conservative-typed-extension",
-        "universal-branch-equality",
-        "measured-whole-call-profitability"
-      ]
-    },
-    {
-      "id": "guarded-whole-call-128",
-      "module": "producers.guarded_choices",
-      "function": "propose",
-      "stage": "extension",
       "requires": [
         "core"
       ],
+      "stage": "extension"
+    },
+    {
+      "function": "propose",
+      "id": "guarded-whole-call-128",
       "inputs": [
         "core",
         "source",
         "knowledge_snapshot"
+      ],
+      "module": "producers.guarded_choices",
+      "obligations": [
+        "conservative-typed-extension",
+        "universal-branch-equality",
+        "measured-whole-call-profitability"
       ],
       "parameters": {
         "base_recipes": [
@@ -2012,24 +2013,24 @@
         "cutoff": 128,
         "limit": 2
       },
-      "obligations": [
-        "conservative-typed-extension",
-        "universal-branch-equality",
-        "measured-whole-call-profitability"
-      ]
-    },
-    {
-      "id": "guarded-whole-call-2048",
-      "module": "producers.guarded_choices",
-      "function": "propose",
-      "stage": "extension",
       "requires": [
         "core"
       ],
+      "stage": "extension"
+    },
+    {
+      "function": "propose",
+      "id": "guarded-whole-call-2048",
       "inputs": [
         "core",
         "source",
         "knowledge_snapshot"
+      ],
+      "module": "producers.guarded_choices",
+      "obligations": [
+        "conservative-typed-extension",
+        "universal-branch-equality",
+        "measured-whole-call-profitability"
       ],
       "parameters": {
         "base_recipes": [
@@ -2038,35 +2039,56 @@
         "cutoff": 2048,
         "limit": 2
       },
-      "obligations": [
-        "conservative-typed-extension",
-        "universal-branch-equality",
-        "measured-whole-call-profitability"
-      ]
-    },
-    {
-      "id": "fold-state-projection",
-      "module": "producers.fold_state_projection",
-      "function": "propose",
-      "stage": "extension",
       "requires": [
         "core"
       ],
+      "stage": "extension"
+    },
+    {
+      "function": "propose",
+      "id": "fold-state-projection",
       "inputs": [
         "core",
         "source",
         "knowledge_snapshot"
       ],
-      "parameters": {
-        "limit": 16
-      },
+      "module": "producers.fold_state_projection",
       "obligations": [
         "conservative-typed-extension",
         "universal-fold-step-simulation",
         "exact-source-definition-context",
         "checked-shared-body-equality",
         "measured-profitability-before-automatic-selection"
-      ]
+      ],
+      "parameters": {
+        "limit": 16
+      },
+      "requires": [
+        "core"
+      ],
+      "stage": "extension"
+    },
+    {
+      "function": "representations",
+      "id": "composed-word-graph",
+      "inputs": [
+        "core",
+        "model"
+      ],
+      "module": "producers.planning_recipes",
+      "obligations": [
+        "universal-source-action-and-observation-preservation"
+      ],
+      "parameters": {
+        "cache_query": "$query",
+        "composed_query": true,
+        "preserve_cache": true
+      },
+      "priority": 100,
+      "requires": [
+        "model"
+      ],
+      "stage": "representation"
     }
   ],
   "schema": 1,
