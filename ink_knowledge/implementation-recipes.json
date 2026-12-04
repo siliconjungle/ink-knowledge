@@ -85,7 +85,8 @@
           128,
           2048
         ],
-        "modular": true
+        "modular": true,
+        "independent": true
       },
       "requires": [
         "core"

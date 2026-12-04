@@ -11,6 +11,7 @@ __pycache__/
 /research/**/index.sqlite
 
 /compiled-cache/
+/measurement-cache/
 /index-published.json
 /.ink-published-*
 

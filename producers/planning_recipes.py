@@ -168,11 +168,12 @@ def product(context):
                     'product/'+peer['representation'])
         except (ValueError,KeyError)as error:yield decline('product/'+peer['representation'],error)
 
-def semantic(context,modular=False,guard_cutoffs=()):
+def semantic(context,modular=False,guard_cutoffs=(),independent=False):
     """The generic semantic planner discovers every typed rewrite root and all
     installed specialisers. No operation or theorem-name selector is added here.
     """
     from producers.guarded_choices import guarded_rows,list_guard
+    if type(independent)is not bool or independent and not modular:raise ValueError('independent query alternatives require modular search')
     if not isinstance(guard_cutoffs,(list,tuple))or len(guard_cutoffs)>8:raise ValueError('semantic guard cutoff budget')
     for cutoff in guard_cutoffs:list_guard('budget',{'Value':{'List':'U32'}},cutoff)
     with tempfile.TemporaryDirectory(prefix='ink-semantic-recipe-')as temporary:
@@ -185,6 +186,7 @@ def semantic(context,modular=False,guard_cutoffs=()):
             '--alternatives',str(d/'alternatives.jsonl'),'--stream-alternatives','--time-seconds',str(context.get('semantic_seconds',600)),'--compact-output','-o',str(out),
             '--diagnostics',str(d/'diagnostics.json')]
         if modular:command+=['--modular-cache',str(d/'modular-cache'),'--modular-prefixes-only']
+        if modular and independent:command+=['--modular-independent-alternatives']
         if context.get('semantic_rounds') is not None:command+=['--rounds',str(context['semantic_rounds'])]
         if context.get('properties'):
             properties=d/'properties.json';properties.write_bytes(canonical(context['properties']));command+=['--properties',str(properties)]
@@ -554,3 +556,4 @@ def parameter_cache(context):
                 yield row('representation',result['requests'][1],label)
             except (ValueError,KeyError,TypeError,NotImplementedError,subprocess.CalledProcessError,subprocess.TimeoutExpired)as error:
                 yield decline(label,error)
+
