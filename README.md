@@ -1138,3 +1138,10 @@ finite aggregate byte allowance and unchanged ordinary individual proof bounds.
 Literal Boolean choices use the same immediate mechanism, including large
 selected continuations. Closed scalar conclusions compose explicit evaluated
 equations rather than requiring broad conversion to compute an entire predicate.
+
+## Bridge-lemma research prototype
+
+[Checked intermediate-lemma discovery](docs/bridge-lemmas.md) composes existing
+pure laws and independently checks reuse across modules and widths. This opt-in
+research branch has functional reuse evidence but no demonstrated held-out
+planning benefit and remains off main.

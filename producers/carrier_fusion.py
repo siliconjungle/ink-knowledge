@@ -34,8 +34,17 @@ def specialize(subject,core=None):
         for path,source in positions(root):
             outer=operation(source)
             if not outer or outer[0]not in ['method:map','call:foldr']or not closed(source):continue
+            if len(outer[1])!=(2 if outer[0]=='method:map'else 3):continue
             inner=operation(outer[1][0])
-            if not inner or inner[0]!='method:map':continue
+            if not inner or inner[0]!='method:map'or len(inner[1])!=2:continue
+            # Untrusted intermediate syntax may contain an operation-shaped
+            # node with a different carrier. Decline it before unpacking list
+            # sorts; only the ordinary checker can establish applicability.
+            def list_carrier(t):
+                sort=t.get('sort',{});value_sort=sort.get('Value')if isinstance(sort,dict)else None
+                return isinstance(value_sort,dict)and 'List'in value_sort
+            if not list_carrier(inner[1][0])or not list_carrier(outer[1][0]):continue
+            if outer[0]=='method:map'and not list_carrier(source):continue
             xs,f=inner[1];a=value(xs['sort']['Value']['List']);b=value(outer[1][0]['sort']['Value']['List']);params={};free(source,params)
             sequence='fusion_sequence'
             while sequence in params:sequence+='_' 
