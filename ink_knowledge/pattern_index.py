@@ -1,7 +1,7 @@
 """Generic typed-head reachability for disposable discovery indexes."""
 import json,sqlite3
 from contextlib import closing
-from .store import canonical
+from .store import discovery_index, canonical
 SCHEMA='''CREATE TABLE IF NOT EXISTS pattern_roots(entry_id TEXT PRIMARY KEY REFERENCES entries(id),sort TEXT NOT NULL,head TEXT NOT NULL) STRICT;
 CREATE INDEX IF NOT EXISTS pattern_root_lookup ON pattern_roots(sort,head,entry_id);
 CREATE TABLE IF NOT EXISTS pattern_targets(entry_id TEXT REFERENCES entries(id),sort TEXT NOT NULL,head TEXT NOT NULL,PRIMARY KEY(entry_id,sort,head)) STRICT;'''
@@ -61,7 +61,7 @@ def refresh(store,db,*,schema_ready=False):
 
 def candidates(store,sort,head,after=None,limit=1024):
     if not isinstance(limit,int) or not 0<=limit<=1024:raise ValueError('query limit')
-    index=store.index_path;sort=canonical(sort).decode()
+    index=discovery_index(store);sort=canonical(sort).decode()
     if index.exists():
         with closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True))as db:
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pattern_roots'").fetchone()and db.execute('SELECT 1 FROM snapshots WHERE id=?',(store.snapshot_id,)).fetchone():
@@ -73,7 +73,7 @@ def candidates(store,sort,head,after=None,limit=1024):
     return store.query(kind='rewrite',semantics='ink-conditional-laws-v1',result=json.loads(sort),after=after,limit=limit)
 
 def targets(store,ident):
-    index=store.index_path
+    index=discovery_index(store)
     if index.exists():
         with closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True))as db:
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pattern_targets'").fetchone():
@@ -87,7 +87,7 @@ class Reader:
     def __init__(self,store):
         self.store=store;self.db=None
     def __enter__(self):
-        index=self.store.index_path
+        index=discovery_index(self.store)
         if index.exists():
             db=sqlite3.connect(index.as_uri()+'?mode=ro',uri=True)
             try:

@@ -5,7 +5,7 @@ of that attribution remains unknown, rather than guessed from a program name.
 """
 import sqlite3
 from contextlib import closing
-from .store import canonical,identity,read,hash_id
+from .store import discovery_index, canonical,identity,read,hash_id
 
 SCHEMA='''CREATE TABLE IF NOT EXISTS observation_entries(
  observation_id TEXT REFERENCES observations(id), entry_id TEXT NOT NULL,
@@ -33,12 +33,12 @@ def page(store,families,target,workload,after=None,limit=1024):
     if after is not None:hash_id(after)
     if not ids or limit==0:return []
     store.ensure_index()
-    with closing(sqlite3.connect((store.index_path).as_uri()+'?mode=ro',uri=True))as db:
+    with closing(sqlite3.connect((discovery_index(store)).as_uri()+'?mode=ro',uri=True))as db:
         # An older cache may not yet have the attribution projection.
         ready=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='observation_entries'").fetchone()
     if not ready:store.refresh_index()
     result=[];cursor=after
-    with closing(sqlite3.connect((store.index_path).as_uri()+'?mode=ro',uri=True))as db:
+    with closing(sqlite3.connect((discovery_index(store)).as_uri()+'?mode=ro',uri=True))as db:
         while len(result)<limit:
             sql='SELECT DISTINCT o.id FROM observations o JOIN observation_entries f ON f.observation_id=o.id WHERE f.entry_id IN ('+','.join('?'for _ in ids)+') AND o.target=? AND o.workload=?'
             args=[*ids,canonical(target).decode(),canonical(workload).decode()]

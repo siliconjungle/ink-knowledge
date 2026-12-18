@@ -141,6 +141,12 @@ def _read_canonical(path):
     encoded=canonical(value)
     return value,encoded
 
+def discovery_index(store):
+    """Read the configured location, preserving the small root-only reader API."""
+    path = getattr(store, 'index_path', None)
+    return Path(path) if path is not None else Path(store.root) / 'index.sqlite'
+
+
 class Store:
     def __init__(self, root, snapshot=None, *, index_dir=None):
         self.root=Path(root).resolve(); self.data=self.root/'store'

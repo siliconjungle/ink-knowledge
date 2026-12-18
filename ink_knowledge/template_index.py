@@ -5,7 +5,7 @@ parameters are omitted; full binder-aware matching and kernel replay remain.
 """
 import sqlite3
 from contextlib import closing, nullcontext
-from .store import canonical
+from .store import discovery_index, canonical
 
 SEMANTICS = ('ink-semantic-law-template-v1', 'ink-source-algorithm-v1')
 SCHEMA = '''CREATE TABLE IF NOT EXISTS template_heads(
@@ -53,7 +53,7 @@ def candidates(store,subject,semantics,sites=None):
     """Union of potentially applicable templates, sorted and snapshot pinned."""
     from .template_matching import TemplateSites
     if sites is None:sites=TemplateSites(subject)
-    index=store.index_path
+    index=discovery_index(store)
     with closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True)) if index.exists() else nullcontext(None) as db:
         if db is not None:
             tables={r[0]for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}

@@ -7,7 +7,7 @@ import argparse, hashlib, importlib, json, re
 from collections import Counter
 from importlib.resources import files
 from pathlib import Path
-from .store import canonical, read, KINDS, identity, Store
+from .store import discovery_index, canonical, read, KINDS, identity, Store
 
 SEMANTICS='ink-planning-recipes-v1'
 MODULE=re.compile(r'producers(?:\.[a-z][a-z0-9_]*)+')
@@ -131,7 +131,7 @@ def indexed_coverage(store):
     """
     import sqlite3
     from contextlib import closing
-    index=store.index_path
+    index=discovery_index(store)
     if not index.exists():return coverage(store)
     counts=Counter();operations={};seen=set()
     with closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True))as db:
