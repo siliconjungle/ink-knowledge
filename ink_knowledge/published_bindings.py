@@ -111,7 +111,7 @@ def indexed(store):
     """Cheap untrusted filtering, including historical snapshot membership."""
     import sqlite3
     from contextlib import closing
-    path = Path(store.root)/'index.sqlite'
+    path = store.index_path
     if not path.exists():
         return None
     try:

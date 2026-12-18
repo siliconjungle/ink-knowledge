@@ -61,7 +61,7 @@ def refresh(store,db,*,schema_ready=False):
 
 def candidates(store,sort,head,after=None,limit=1024):
     if not isinstance(limit,int) or not 0<=limit<=1024:raise ValueError('query limit')
-    index=store.root/'index.sqlite';sort=canonical(sort).decode()
+    index=store.index_path;sort=canonical(sort).decode()
     if index.exists():
         with closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True))as db:
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pattern_roots'").fetchone()and db.execute('SELECT 1 FROM snapshots WHERE id=?',(store.snapshot_id,)).fetchone():
@@ -73,7 +73,7 @@ def candidates(store,sort,head,after=None,limit=1024):
     return store.query(kind='rewrite',semantics='ink-conditional-laws-v1',result=json.loads(sort),after=after,limit=limit)
 
 def targets(store,ident):
-    index=store.root/'index.sqlite'
+    index=store.index_path
     if index.exists():
         with closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True))as db:
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pattern_targets'").fetchone():
@@ -87,7 +87,7 @@ class Reader:
     def __init__(self,store):
         self.store=store;self.db=None
     def __enter__(self):
-        index=self.store.root/'index.sqlite'
+        index=self.store.index_path
         if index.exists():
             db=sqlite3.connect(index.as_uri()+'?mode=ro',uri=True)
             try:

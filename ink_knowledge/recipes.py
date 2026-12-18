@@ -131,7 +131,7 @@ def indexed_coverage(store):
     """
     import sqlite3
     from contextlib import closing
-    index=store.root/'index.sqlite'
+    index=store.index_path
     if not index.exists():return coverage(store)
     counts=Counter();operations={};seen=set()
     with closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True))as db:

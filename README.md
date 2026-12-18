@@ -137,8 +137,10 @@ authentication within that export, while every ID must occur in its authenticate
 leaf. Each object is independently read, validated and hashed. Witnesses are
 retained for the output rather than fetched a second time. Indexed authentication reuse
 ends with the call; later exports recheck indexed proofs and canonical content.
-No full-tree scan is needed when exporting an indexed subset. The index-free
-path, exact bundle format and depth/1024-object limits are unchanged.
+No full-tree scan is needed when exporting an indexed subset. Without a usable
+index, point lookups now follow authenticated paths from the pinned root. See
+[small exports and cache placement](docs/subset-exports.md) for the optional
+no-scan mode and measurements. The exported format is unchanged.
 
 `store.observations(program, plans, target, workload, limit=1024)` filters the
 requested plans in SQL before applying the result limit. It reads and hash-validates

@@ -53,7 +53,7 @@ def candidates(store,subject,semantics,sites=None):
     """Union of potentially applicable templates, sorted and snapshot pinned."""
     from .template_matching import TemplateSites
     if sites is None:sites=TemplateSites(subject)
-    index=store.root/'index.sqlite'
+    index=store.index_path
     with closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True)) if index.exists() else nullcontext(None) as db:
         if db is not None:
             tables={r[0]for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}

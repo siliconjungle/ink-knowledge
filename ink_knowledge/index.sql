@@ -41,7 +41,9 @@ CREATE TABLE dependencies (
     entry_id TEXT REFERENCES entries (id),
     dependency_id TEXT REFERENCES entries (id) DEFERRABLE INITIALLY DEFERRED,
     PRIMARY KEY (entry_id, dependency_id)
-) STRICT;
+) STRICT /*compact-key*/;
+-- Compact builds keep each wide pair once in the primary tree. The reverse index
+-- supports foreign key checks and lookup by the second column.
 -- Deferred parent insertion checks need the reverse edge too. Without this
 -- index each newly inserted proof may scan the complete dependency relation.
 CREATE INDEX dependency_parent_lookup ON dependencies(dependency_id,entry_id);
@@ -59,14 +61,14 @@ CREATE TABLE operations (
     entry_id TEXT REFERENCES entries (id),
     operation TEXT,
     PRIMARY KEY (entry_id, operation)
-) STRICT;
+) STRICT /*compact-key*/;
 CREATE INDEX operations_lookup ON operations (operation, entry_id);
 
 CREATE TABLE effects (
     entry_id TEXT REFERENCES entries (id),
     effect TEXT,
     PRIMARY KEY (entry_id, effect)
-) STRICT;
+) STRICT /*compact-key*/;
 CREATE INDEX effects_lookup ON effects (effect, entry_id);
 
 CREATE TABLE applicability (
@@ -74,7 +76,7 @@ CREATE TABLE applicability (
     position INTEGER CHECK (position >= 0),
     condition TEXT NOT NULL CHECK (json_valid(condition)),
     PRIMARY KEY (entry_id, position)
-) STRICT;
+) STRICT /*compact-key*/;
 CREATE INDEX applicability_lookup ON applicability (condition, entry_id);
 
 CREATE TABLE names (

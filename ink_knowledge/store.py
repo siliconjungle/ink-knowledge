@@ -142,8 +142,15 @@ def _read_canonical(path):
     return value,encoded
 
 class Store:
-    def __init__(self, root, snapshot=None):
+    def __init__(self, root, snapshot=None, *, index_dir=None):
         self.root=Path(root).resolve(); self.data=self.root/'store'
+        self.index_dir = Path(index_dir).resolve() if index_dir is not None else None
+        # Scope a caller-selected cache by the canonical store location. Only
+        # a rebuild creates directories. Reading a snapshot remains read-only.
+        self.index_path = self.root / 'index.sqlite'
+        if self.index_dir is not None:
+            key = hashlib.sha256(os.fsencode(self.root)).hexdigest()
+            self.index_path = self.index_dir / 'ink-knowledge' / key / 'index.sqlite'
         self._generation=None;self._names=None
         if snapshot is not None:
             # An explicit pin always means these exact bytes. Alias lookup is
@@ -226,15 +233,15 @@ class Store:
                 known.add(i);added.append(obj)
             for obj in added:
                 if not set(obj['dependencies'])<=known:raise ValueError('dependency absent from snapshot')
-            current=Store(self.root)
+            current=Store(self.root,index_dir=self.index_dir)
             if current.snapshot_id!=self.snapshot_id:raise ValueError('publication changed during extension')
             old_names=current.names
             names={**old_names,**(names or {})}
             if known==set(members) and names==old_names and all(len(w['entries'])<=leaf_size for w in members.values()):
                 return self if current.publication_id==self.publication_id else current
-            return self._publish_ids(self.root,known,names,leaf_size)
+            return self._publish_ids(self.root,known,names,leaf_size,self.index_dir)
     @classmethod
-    def _publish_ids(cls, root, ids, names, leaf_size):
+    def _publish_ids(cls, root, ids, names, leaf_size, index_dir=None):
         if type(leaf_size) is not int or not 1<=leaf_size<=64:raise ValueError('snapshot leaf size limit')
         # Called only while the public writer holds _publication_lock.
         root=Path(root);data=root/'store';ids=sorted(set(ids))
@@ -258,7 +265,7 @@ class Store:
         immutable(data/'snapshots'/f'{sid}.json',snapshot)
         from .publication import commit
         commit(data,snapshot,names or {})
-        result=cls(root)
+        result=cls(root,index_dir=index_dir)
         # These exact nodes were constructed, hashed and collision-checked above.
         # Reuse them for immediate indexing; later Store instances read/authenticate
         # canonical files afresh, and exported objects/proofs still replay.
@@ -289,16 +296,25 @@ class Store:
                 if node['right']!=node['left']:walk(node['right'],path+[dict(sibling=node['left'],left=True)],depth+1)
             active.remove(i)
         walk(self.snapshot['root'],[],0);self._members=members;return members
+    def _tree_witness(self, i, paths, *, sparse=False):
+        if self._members is None or sparse:
+            witness = paths.find(i)
+            if witness is not None:
+                return witness
+            if sparse:
+                raise ValueError('entry absent or outside bounded snapshot lookup')
+        # Preserve complete lookup on unpartitioned historical snapshots.
+        if i not in self.members():raise ValueError('entry absent from pinned snapshot')
+        return self.members()[i]
     def witness(self,i):
+        from .subset import Paths
         hash_id(i)
-        index=self.root/'index.sqlite'
+        index=self.index_path
         if self._members is not None or not index.exists():
-            if i not in self.members():raise ValueError('entry absent from pinned snapshot')
-            return self.members()[i]
+            return self._tree_witness(i,Paths(self))
         with closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True)) as db:
             if not db.execute('SELECT 1 FROM snapshots WHERE id=?',(self.snapshot_id,)).fetchone():
-                if i not in self.members():raise ValueError('entry absent from pinned snapshot')
-                return self.members()[i]
+                return self._tree_witness(i,Paths(self))
             return self._indexed_witness(i,db)
     def _indexed_witness(self,i,db,verified=None):
         try:row=db.execute('SELECT w.witness FROM members m JOIN witnesses w ON w.id=m.witness_id WHERE m.snapshot_id=? AND m.entry_id=?',(self.snapshot_id,i)).fetchone()
@@ -338,10 +354,14 @@ class Store:
         _entry_fields(obj);_entry_size(obj,len(encoded))
         if hashlib.sha256(encoded).hexdigest()!=i:raise ValueError('entry content mismatch')
         return obj
-    def bundle(self, roots):
+    def bundle(self, roots, *, sparse=False):
+        """Export selected dependencies. Sparse mode never opens the discovery
+        index or falls back to enumerating the entire membership tree."""
+        from .subset import Paths
+        paths = Paths(self)
         roots=sorted(set(roots));objects={};active=set();membership={};verified=set()
-        index=self.root/'index.sqlite'
-        indexed=bool(roots) and self._members is None and index.exists()
+        index=self.index_path
+        indexed=not sparse and bool(roots) and self._members is None and index.exists()
         from .object_pack import reader as pack_reader
         with pack_reader(self) as pack_db, closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True)) if indexed else nullcontext(None) as db:
             # Keep one SQLite read snapshot even if another process rebuilds or
@@ -349,7 +369,7 @@ class Store:
             if db is not None:db.execute('BEGIN')
             proof_db=db
             if db is not None and not db.execute('SELECT 1 FROM snapshots WHERE id=?',(self.snapshot_id,)).fetchone():
-                self.members();proof_db=None
+                proof_db=None
             object_bytes=0
             for root in roots:
                 pending=[(root,False)]
@@ -363,7 +383,7 @@ class Store:
                     if i in active or len(objects)+len(active)>=MAX_VIEW_ENTRIES:
                         raise ValueError('active dependency closure limit')
                     hash_id(i);active.add(i)
-                    membership[i]=self._indexed_witness(i,proof_db,verified) if proof_db is not None else self.witness(i)
+                    membership[i]=self._indexed_witness(i,proof_db,verified) if proof_db is not None else self._tree_witness(i,paths,sparse=sparse)
                     obj=self._read_object(i,pack_db) if pack_db is not None else self._read_object(i)
                     object_bytes+=len(canonical(obj))
                     if object_bytes>MAX_VIEW_BYTES:raise ValueError('active dependency byte limit')
@@ -374,11 +394,18 @@ class Store:
         encoded=canonical(result)
         if len(encoded)>MAX_VIEW_BYTES:raise ValueError('active dependency byte limit: '+str(len(encoded)))
         return result
-    def rebuild(self):
-        target=self.root/'index.sqlite'; fd,tmp=tempfile.mkstemp(prefix='.ink-index-',dir=self.root);os.close(fd)
+    def rebuild(self, *, compact=False):
+        target=self.index_path
+        target.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+        fd,tmp=tempfile.mkstemp(prefix='.ink-index-',dir=target.parent);os.close(fd)
         try:
             with closing(sqlite3.connect(tmp,uri=True)) as db, db:
-                db.executescript(Path(__file__).with_name("index.sql").read_text())
+                schema = Path(__file__).with_name("index.sql").read_text()
+                if compact:
+                    # Only the four named composite-key projections are
+                    # eligible. Nullable columns on other tables stay intact.
+                    schema = schema.replace("/*compact-key*/", ", WITHOUT ROWID")
+                db.executescript(schema)
                 from .template_index import SCHEMA as template_schema, insert as insert_template
                 db.executescript(template_schema)
                 from .family_evidence import SCHEMA as attribution_schema, insert as insert_attribution
@@ -421,7 +448,7 @@ class Store:
         still refresh atomically; canonical objects and witnesses authenticate on
         export. Rebuild/refresh remain the explicit audit and repair operations.
         """
-        index=self.root/'index.sqlite'
+        index=self.index_path
         if index.exists():
             try:
                 with closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True))as db:
@@ -445,7 +472,7 @@ class Store:
         no whole-database backup; legacy migration still publishes a replacement.
         Every exported object/witness authenticates independently of this cache.
         """
-        target=self.root/'index.sqlite'
+        target=self.index_path
         if not target.exists():return self.rebuild()
         with closing(sqlite3.connect(target.as_uri()+'?mode=rw',uri=True))as db:
             tables={r[0]for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
@@ -456,7 +483,7 @@ class Store:
             if modern:
                 db.execute('PRAGMA foreign_keys=ON')
                 with db:return self._refresh_rows(db)
-        fd,tmp=tempfile.mkstemp(prefix='.ink-index-',dir=self.root);os.close(fd)
+        fd,tmp=tempfile.mkstemp(prefix='.ink-index-',dir=target.parent);os.close(fd)
         try:
             with closing(sqlite3.connect(target.as_uri()+'?mode=ro',uri=True))as source,closing(sqlite3.connect(Path(tmp).as_uri(),uri=True))as db:
                 from .index_cache import copy as copy_index
@@ -544,7 +571,7 @@ class Store:
         accelerator=getattr(self,'_discovery_accelerator',None)
         if accelerator is not None and accelerator.snapshot==self.snapshot_id:
             return accelerator.query(kind=kind,semantics=semantics,operation=operation,result=result,effect=effect,parameter_type=parameter_type,condition=condition,after=after,limit=limit)
-        index=self.root/'index.sqlite'
+        index=self.index_path
         constraints=(kind,semantics,operation,result,effect,parameter_type,condition,after,limit)
         if not index.exists():
             if self._explicit_snapshot:return self._canonical_query(*constraints)
@@ -587,7 +614,7 @@ class Store:
         self.validate_observation(obj)
         for i in obj['entries']:self.witness(i)
         i=identity(obj);immutable(self.data/'observations'/f'{i}.json',obj)
-        index=self.root/'index.sqlite'
+        index=self.index_path
         if index.exists():
             with closing(sqlite3.connect(index)) as db,db:
                 from .family_evidence import SCHEMA as attribution_schema,insert as insert_attribution
@@ -603,7 +630,7 @@ class Store:
         if len(plans)>1024:raise ValueError('observation plan limit')
         for p in plans:hash_id(p)
         if not plans or limit==0:return [],None,0
-        index=self.root/'index.sqlite'
+        index=self.index_path
         if not index.exists():self.rebuild()
         with closing(sqlite3.connect(index.as_uri()+'?mode=ro',uri=True)) as db:
             # Filter candidates before limiting; unrelated plans must not exhaust
